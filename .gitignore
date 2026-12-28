@@ -1,0 +1,8 @@
+node_modules/
+.direnv/
+.data/
+.expo/
+dist/
+expo-env.d.ts
+/apps/client/ios
+/apps/client/android

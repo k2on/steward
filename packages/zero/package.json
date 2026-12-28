@@ -1,0 +1,12 @@
+{
+  "name": "@steward/zero",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": { "typecheck": "tsc" },
+  "dependencies": {
+    "@rocicorp/zero": "catalog:",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": { "typescript": "catalog:" }
+}

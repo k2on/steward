@@ -1,0 +1,12 @@
+procs:
+  client:
+    shell: exec ./scripts/client.sh
+  server:
+    shell: . ./scripts/env.sh && exec bun run --cwd apps/server dev
+    stop: SIGINT
+  zero:
+    shell: exec ./scripts/zero.sh
+    stop: SIGINT
+  postgres:
+    shell: exec ./scripts/postgres.sh
+    stop: SIGINT # Postgres "fast" shutdown

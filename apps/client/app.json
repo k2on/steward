@@ -1,0 +1,7 @@
+{
+  "expo": {
+    "name": "Steward",
+    "slug": "steward",
+    "platforms": ["ios", "android", "web"]
+  }
+}
