@@ -1,11 +1,9 @@
 import { expo } from '@better-auth/expo'
 import type { DBAdapter } from '@better-auth/core/db/adapter'
-import { organizationOptions } from '@steward/zero/auth-options'
 import { type BetterAuthOptions, betterAuth } from 'better-auth'
 import { createAuthMiddleware } from 'better-auth/api'
 import { genericOAuth, organization } from 'better-auth/plugins'
 import { ensureOrganization } from './organizations'
-import { outboxPlugin, queueEmail } from './outbox'
 
 export type AuthConfig = {
   /** Where people reach the app. */
@@ -29,6 +27,16 @@ export function createAuth(database: BetterAuthOptions['database'], config: Auth
     trustedOrigins: ['steward://', ...(config.trustedOrigins ?? [])],
     database,
     telemetry: { enabled: false },
+    // Part of the organization plugin, and unused.
+    disabledPaths: [
+      '/organization/invite-member',
+      '/organization/accept-invitation',
+      '/organization/reject-invitation',
+      '/organization/cancel-invitation',
+      '/organization/get-invitation',
+      '/organization/list-invitations',
+      '/organization/list-user-invitations',
+    ],
     // Counted by address, and behind a proxy that passes TLS through many people
     // share one. This only sends them on to the identity provider.
     rateLimit: { customRules: { '/sign-in/social': { window: 10, max: 60 } } },
@@ -36,15 +44,7 @@ export function createAuth(database: BetterAuthOptions['database'], config: Auth
 
     plugins: [
       expo(),
-      outboxPlugin,
       organization({
-        ...organizationOptions,
-        sendInvitationEmail: async ({ email, organization, inviter }) =>
-          queueEmail(await adapter(), {
-            recipient: email,
-            subject: `Join ${organization.name} on Steward`,
-            body: `${inviter.user.name} invited you to ${organization.name}. Sign in at ${config.baseURL} with this address to accept.`,
-          }),
         // See ensureOrganization.
         organizationHooks: {
           afterRemoveMember: async ({ user }) => {

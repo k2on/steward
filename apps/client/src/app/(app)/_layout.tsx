@@ -1,0 +1,42 @@
+import type { Zero } from '@rocicorp/zero'
+import { ZeroProvider } from '@rocicorp/zero/react'
+import { mutators, schema } from '@steward/zero'
+import { Stack } from 'expo-router'
+import { Platform } from 'react-native'
+import { AccountMenu } from '../../auth/AccountMenu'
+import { current } from '../../auth/auth'
+import { kvStore } from '../../lib/kv-store'
+import { zeroURL } from '../../lib/servers'
+import { useSession } from '../../auth/session'
+
+/** Opened directly, a page still has the map to go back to. */
+export const unstable_settings = { initialRouteName: 'index' }
+
+// Not inline: ZeroProvider starts over whenever this is another function.
+const init = (zero: Zero) => {
+  current.zero = zero
+}
+
+/** Everything in this folder is for people who are signed in, and has Zero. */
+export default function AppLayout() {
+  const { session } = useSession()
+  if (!session) return null
+  return (
+    <ZeroProvider {...session} {...{ cacheURL: zeroURL, schema, mutators, kvStore, init }}>
+      <Stack screenOptions={{ headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal' }}>
+        <Stack.Screen
+          name="index"
+          options={{
+            title: 'Steward',
+            // Always there on iOS, or it moves by itself when going to another page and back.
+            headerShown: Platform.OS === 'ios',
+            headerTransparent: true,
+            headerTitle: '',
+            headerRight: () => <AccountMenu />,
+          }}
+        />
+        <Stack.Screen name="organization" options={{ title: 'Organization' }} />
+      </Stack>
+    </ZeroProvider>
+  )
+}

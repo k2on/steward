@@ -2,7 +2,6 @@ import { defineAuthApi } from '@steward/auth-sync'
 import { localAuth } from '@steward/auth-sync/local'
 import { organization } from 'better-auth/plugins/organization'
 import { endpoints } from './auth-endpoints.gen'
-import { organizationOptions } from './auth-options'
 import { schema } from './schema.gen'
 
 /** How each of Better Auth's endpoints runs: see @steward/auth-sync. */
@@ -17,7 +16,7 @@ export const authApi = defineAuthApi(endpoints, {
   leaveOrganization: 'remote',
   updateOrganization: 'optimistic',
   listOrganizations: 'query',
-  getFullOrganization: 'query',
+  getFullOrganization: 'remote', // has the invitations too
   getOrganization: 'remote',
   checkOrganizationSlug: 'remote',
   hasPermission: 'remote',
@@ -29,14 +28,14 @@ export const authApi = defineAuthApi(endpoints, {
   getActiveMember: 'remote',
   getActiveMemberRole: 'remote',
 
-  // Invitations. Making one sends an email; accepting one changes the session.
-  createInvitation: 'remote',
-  acceptInvitation: 'remote',
-  cancelInvitation: 'optimistic',
-  rejectInvitation: 'optimistic',
-  listInvitations: 'query',
-  listUserInvitations: 'query',
-  getInvitation: 'remote',
+  // Invitations: switched off, see auth.ts of the server.
+  createInvitation: 'server',
+  acceptInvitation: 'server',
+  cancelInvitation: 'server',
+  rejectInvitation: 'server',
+  listInvitations: 'server',
+  listUserInvitations: 'server',
+  getInvitation: 'server',
 
   // Sessions, sign-in and secrets
   getSession: 'remote',
@@ -76,6 +75,6 @@ export const authApi = defineAuthApi(endpoints, {
 
 export const authOnDevice = localAuth({
   schema,
-  options: { plugins: [organization(organizationOptions)] },
+  options: { plugins: [organization()] },
   user: ctx => ({ id: ctx.userId, email: ctx.email, emailVerified: ctx.emailVerified }),
 })

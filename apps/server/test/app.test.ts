@@ -1,15 +1,14 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { endpointsOf } from '@steward/auth-sync/server'
-import { authApi, mutators, queries } from '@steward/zero'
+import { authApi, queries } from '@steward/zero'
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api'
 import { eq } from 'drizzle-orm'
 import journal from '../migrations/meta/_journal.json'
 import { migrateDatabase } from '../src/db'
 import { publish } from '../src/db/publication'
 import * as tables from '../src/db/schema'
-import { emailOutbox, member, organization, task } from '../src/db/schema'
-import { deliverEmails } from '../src/deliver'
-import { type App, type Backend, type Person, signUp, startBackend, synced, until } from './harness'
+import { member, organization } from '../src/db/schema'
+import { addMember, type App, type Backend, type Person, signUp, startBackend, synced, until } from './harness'
 import { startIdentityProvider } from './identity-provider'
 
 let backend: Backend
@@ -62,7 +61,7 @@ test('tasks from before there were organizations are kept', async () => {
   )
   await migrateDatabase(db, `${import.meta.dir}/../migrations`)
   expect(await db.$client`SELECT * FROM auth.task_before_login`).toMatchObject([{ title: 'old', done: true }])
-  expect(await db.select().from(task)).toEqual([])
+  expect(await db.$client`SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = 'task'`).toHaveLength(0)
   expect(await db.$client`SELECT 1 FROM pg_tables WHERE schemaname = 'steward'`).toHaveLength(0)
 })
 
@@ -71,9 +70,9 @@ test('only what synced.ts lists reaches a device', async () => {
   expect(Object.keys(me!).sort()).toEqual(['email', 'id', 'image', 'name'])
 
   const published = () => app.db.$client`SELECT tablename, attnames FROM pg_publication_tables
-    WHERE pubname = 'steward_synced' AND schemaname = 'public' ORDER BY 1`
+    WHERE pubname = 'steward_synced' ORDER BY 1`
   const before = await published()
-  expect(before.map(t => t.tablename)).toEqual(['invitation', 'member', 'organization', 'task', 'user'])
+  expect(before.map(t => t.tablename)).toEqual(['member', 'organization', 'user'])
   await publish(app.db)
   expect(await published()).toEqual(before)
 })
@@ -85,25 +84,12 @@ test('requests without a session are refused', async () => {
   expect((await fetch(`${app.baseURL}/mutate`, { method: 'POST', body: '{}' })).status).toBe(404)
 })
 
-test("others' tasks can be neither read nor changed", async () => {
+test("others' organizations can't be read", async () => {
   const organizationId = await homeOf(alice)
-  const id = crypto.randomUUID()
-  const add = alice.zero.mutate(mutators.addTask({ id, organizationId, title: 'private' }))
-  expect((await add.server).type).toBe('success')
-
-  const tasks = queries.tasks({ organizationId })
-  expect(await alice.zero.run(tasks, { type: 'complete' })).toHaveLength(1)
-  expect(await bob.zero.run(tasks, { type: 'complete' })).toEqual([])
-  expect(JSON.stringify(await bob.zero.run(queries.organizations(), { type: 'complete' }))).not.toContain('alice')
-
-  const attempts = [
-    mutators.setDone({ id, done: true }),
-    mutators.addTask({ id: crypto.randomUUID(), organizationId, title: 'planted' }),
-  ]
-  for (const attempt of attempts)
-    expect((await bob.zero.mutate(attempt).server).type).toBe('error')
-  const rows = await app.db.select().from(task).where(eq(task.organizationId, organizationId))
-  expect(rows).toMatchObject([{ id, title: 'private', done: false }])
+  const ids = async (person: Person) =>
+    (await person.zero.run(queries.organizations(), { type: 'complete' })).map(o => o.id)
+  expect(await ids(alice)).toContain(organizationId)
+  expect(await ids(bob)).not.toContain(organizationId)
 })
 
 test('an endpoint and its Zero mutation roll back together', async () => {
@@ -118,23 +104,6 @@ test('an endpoint and its Zero mutation roll back together', async () => {
   expect(renamed.data).toEqual({ status: true })
 })
 
-test('an email is sent once, and only if its invitation was made', async () => {
-  const organizationId = await homeOf(alice)
-  const invite = (role: 'member' | 'nonsense') =>
-    alice.client.organization.inviteMember({ organizationId, email: 'new@example.com', role: role as 'member' })
-  expect((await invite('nonsense')).error).toBeTruthy()
-  expect(await app.db.select().from(emailOutbox)).toEqual([])
-  expect((await invite('member')).error).toBeNull()
-
-  const sent: string[] = []
-  // A failure keeps it for the next run.
-  await expect(deliverEmails(app.db, () => Promise.reject(new Error('down')))).rejects.toThrow()
-  const deliver = () => deliverEmails(app.db, async email => void sent.push(email.recipient))
-  await Promise.all([deliver(), deliver()])
-  await deliver()
-  expect(sent).toEqual(['new@example.com'])
-})
-
 test('an account always has an organization', async () => {
   const [carol, dave] = await Promise.all([signUp(app, 'carol'), signUp(app, 'dave')])
   expect(await organizationsOf(carol)).toHaveLength(1)
@@ -144,13 +113,7 @@ test('an account always has an organization', async () => {
   const join = async () => {
     const team = await carol.client.organization.create({ name: 'Team', slug: crypto.randomUUID() })
     const organizationId = team.data!.id
-    const { data } = await carol.client.organization.inviteMember({
-      organizationId,
-      email: dave.email,
-      role: 'member',
-    })
-    const accepted = await dave.client.organization.acceptInvitation({ invitationId: data!.id })
-    expect(accepted.error).toBeNull()
+    await addMember(app, organizationId, dave)
     await app.db.$client`DELETE FROM member WHERE user_id = ${dave.ctx.userId}
       AND organization_id <> ${organizationId}`
     expect(await organizationsOf(dave)).toEqual([organizationId])
@@ -203,17 +166,12 @@ test('signing in with the identity provider', async () => {
 
 test("a removed member's device loses the organization", async () => {
   const organizationId = await homeOf(alice)
-  const { data } = await alice.client.organization.inviteMember({
-    organizationId,
-    email: bob.email,
-    role: 'member',
-  })
-  await bob.client.organization.acceptInvitation({ invitationId: data!.id })
-  const tasks = queries.tasks({ organizationId })
-  const view = bob.zero.materialize(tasks)
-  await until('bob to see the task', () => view.data.length === 1)
+  await addMember(app, organizationId, bob)
+  const view = bob.zero.materialize(queries.organizations())
+  const has = () => view.data.some(o => o.id === organizationId)
+  await until('bob to see the organization', has)
   await synced(app, alice)
   await alice.client.organization.removeMember({ organizationId, memberIdOrEmail: bob.email })
-  await until('bob to lose the task', () => view.data.length === 0)
+  await until('bob to lose the organization', () => !has())
   view.destroy()
 })

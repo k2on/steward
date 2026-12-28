@@ -1,21 +1,25 @@
 import { useState } from 'react'
-import { Platform, TextInput, View } from 'react-native'
-import { auth } from './auth'
-import { Button, report } from './ui'
+import { Platform, View } from 'react-native'
+import { auth } from '../auth/auth'
+import { useTheme } from '../ui/theme'
+import { Button, Field, report } from '../ui/controls'
 
 const callbackURL = Platform.OS === 'web' ? window.location.origin : '/'
 
-export function SignIn() {
+export default function SignIn() {
+  const { background } = useTheme()
   return (
-    <View>
-      {__DEV__ ? (
-        <Password />
-      ) : (
-        <Button
-          title="Sign in"
-          onPress={() => report(auth.signIn.social({ provider: 'oidc', callbackURL }))}
-        />
-      )}
+    <View style={{ flex: 1, backgroundColor: background }}>
+      <View style={{ flex: 1, justifyContent: 'center', width: '100%', maxWidth: 400, alignSelf: 'center', padding: 24 }}>
+        {__DEV__ ? (
+          <Password />
+        ) : (
+          <Button
+            title="Sign in"
+            onPress={() => report(auth.signIn.social({ provider: 'oidc', callbackURL }))}
+          />
+        )}
+      </View>
     </View>
   )
 }
@@ -24,22 +28,17 @@ export function SignIn() {
 function Password() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const field = { borderWidth: 1, padding: 12, marginBottom: 8 }
   return (
     <>
-      <TextInput
+      <Field
         placeholder="Email"
-        value={email}
         onChangeText={setEmail}
         autoCapitalize="none"
-        style={field}
       />
-      <TextInput
+      <Field
         placeholder="Password"
-        value={password}
         onChangeText={setPassword}
         secureTextEntry
-        style={field}
       />
       <Button title="Sign in" onPress={() => report(auth.signIn.email({ email, password }))} />
       <Button

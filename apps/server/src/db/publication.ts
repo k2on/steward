@@ -17,7 +17,7 @@ export async function publish({ $client: sql }: Database) {
   })
   const current = await sql`
     SELECT tablename AS table, attnames AS columns FROM pg_publication_tables
-    WHERE pubname = ${PUBLICATION} AND schemaname = 'public'`
+    WHERE pubname = ${PUBLICATION}`
   const describe = (tables: Iterable<any>) =>
     [...tables].map(t => `${t.table}(${[...t.columns].sort()})`).sort().join()
   if (describe(current) === describe(wanted)) return

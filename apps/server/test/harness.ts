@@ -199,7 +199,10 @@ export async function signUp(app: App, name: string, cacheURL?: string) {
 }
 export type Person = Awaited<ReturnType<typeof signUp>>
 
-const views = [queries.me(), queries.organizations(), queries.organizationInvitations(), queries.myInvitations()]
+export const addMember = (app: App, organizationId: string, { ctx }: Person, role: 'member' | 'admin' = 'member') =>
+  app.auth.api.addMember({ body: { organizationId, userId: ctx.userId, role } })
+
+const views = [queries.me(), queries.organizations()]
 
 /** All of Better Auth's rows that `person` has on their device right now. */
 export const localView = async ({ zero }: Person) =>
@@ -217,7 +220,7 @@ export async function synced(app: App, person: Person) {
     actual = JSON.stringify(
       await database.transaction((tx: any) =>
         Promise.all(
-          [queries.me, queries.organizations, queries.organizationInvitations, queries.myInvitations].map(
+          [queries.me, queries.organizations].map(
             query => tx.run((query as any).fn({ ctx })),
           ),
         ),

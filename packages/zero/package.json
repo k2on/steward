@@ -2,17 +2,13 @@
   "name": "@steward/zero",
   "private": true,
   "type": "module",
-  "exports": {
-    ".": "./src/index.ts",
-    "./auth-options": "./src/auth-options.ts"
-  },
+  "exports": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc"
   },
   "dependencies": {
     "@rocicorp/zero": "catalog:",
     "@steward/auth-sync": "workspace:*",
-    "zod": "^4.0.0",
     "better-auth": "catalog:"
   },
   "devDependencies": {

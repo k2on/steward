@@ -6,15 +6,4 @@ export const synced = {
   user: { id: true, name: true, email: true, image: true },
   organization: { id: true, name: true, slug: true, logo: true, metadata: true, createdAt: true },
   member: { id: true, organizationId: true, userId: true, role: true, createdAt: true },
-  invitation: {
-    id: true,
-    organizationId: true,
-    email: true,
-    role: true,
-    status: true,
-    expiresAt: true,
-    createdAt: true,
-    inviterId: true,
-  },
-  task: { id: true, organizationId: true, title: true, done: true },
 } as const

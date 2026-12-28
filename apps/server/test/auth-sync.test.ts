@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { authApi } from '@steward/zero'
 import { eq } from 'drizzle-orm'
-import { invitation, member, organization, user } from '../src/db/schema'
+import { member, organization, user } from '../src/db/schema'
 import {
+  addMember,
   type App,
   type Backend,
   localView,
@@ -56,11 +57,10 @@ const normalize = (value: unknown): unknown =>
   )
 
 async function dump({ app }: Side) {
-  const [users, organizations, members, invitations] = await Promise.all([
+  const [users, organizations, members] = await Promise.all([
     app.db.select().from(user),
     app.db.select().from(organization),
     app.db.select().from(member),
-    app.db.select().from(invitation),
   ])
   const email = (id: string) => users.find(u => u.id === id)?.email
   const sort = (rows: unknown[]) => rows.map(row => JSON.stringify(normalize(row))).sort()
@@ -68,7 +68,6 @@ async function dump({ app }: Side) {
     users: sort(users),
     organizations: sort(organizations),
     members: sort(members.map(m => ({ ...m, userId: email(m.userId) }))),
-    invitations: sort(invitations.map(i => ({ ...i, inviterId: email(i.inviterId) }))),
   }
 }
 
@@ -121,13 +120,6 @@ const memberOf = async (side: Side, who: Who) =>
   (await side.app.db.select().from(member).where(eq(member.organizationId, side.org))).find(
     m => m.userId === side[who].ctx.userId,
   )!.id
-const invitationTo = async (side: Side, email: string) =>
-  (await side.app.db.select().from(invitation)).filter(
-    i => i.email === email && i.status === 'pending',
-  )[0]!.id
-
-const invite = (email: string, role: 'member' | 'admin' | 'owner'): Call => (client, { org }) =>
-  client.organization.inviteMember({ organizationId: org, email, role })
 const rename = (name: string): Call => (client, { org }) =>
   client.organization.update({ organizationId: org, data: { name } })
 const setRole = (whom: Who, role: 'member' | 'admin' | 'owner'): Call => async (client, side) =>
@@ -146,15 +138,10 @@ const full: Call = (client, { org }) =>
 
 test('through Zero, Better Auth behaves as it does without', async () => {
   // Joining
-  await same('owner', invite('admin@example.com', 'admin'))
-  await same('owner', invite('member@example.com', 'member'))
-  await same('admin', client => client.organization.listUserInvitations())
-  for (const who of ['admin', 'member'] as const)
-    await same(who, async (client, side) =>
-      client.organization.acceptInvitation({
-        invitationId: await invitationTo(side, `${who}@example.com`),
-      }),
-    )
+  for (const { app, org, admin, member } of [zero, stock]) {
+    await addMember(app, org, admin, 'admin')
+    await addMember(app, org, member)
+  }
 
   // Reading
   for (const who of ['owner', 'admin', 'member'] as const) {
@@ -162,8 +149,6 @@ test('through Zero, Better Auth behaves as it does without', async () => {
     await same(who, full)
     await same(who, (client, { org }) =>
       client.organization.listMembers({ query: { organizationId: org } }))
-    await same(who, (client, { org }) =>
-      client.organization.listInvitations({ query: { organizationId: org } }))
   }
 
   // The profile
@@ -192,25 +177,10 @@ test('through Zero, Better Auth behaves as it does without', async () => {
   await same('owner', setRole('owner', 'member'), false)
   await same('owner', setRole('member', 'nonsense' as never), false)
 
-  // Invitations
-  await same('admin', invite('someone@example.com', 'member'))
-  await same('owner', invite('partner@example.com', 'owner'))
-  await same('admin', full)
-  await same('member', full)
-  const cancel = (email: string): Call => async (client, side) =>
-    client.organization.cancelInvitation({ invitationId: await invitationTo(side, email) })
-  await same('member', cancel('someone@example.com'), false)
-  await same('admin', cancel('someone@example.com'), true)
-
   // Leaving
   await same('member', remove('admin'), false)
   await same('admin', remove('owner'), false)
   await same('admin', remove('member'), true)
-  await same('owner', invite('member@example.com', 'member'))
-  await same('member', async (client, side) =>
-    client.organization.rejectInvitation({
-      invitationId: await invitationTo(side, 'member@example.com'),
-    }), true)
   await same('member', full)
 }, 120_000)
 
@@ -225,7 +195,6 @@ test('optimistic calls and queries never use the HTTP API', async () => {
     await settle()
     await zero.owner.client.organization.update({ organizationId: zero.org, data: { name: 'x' } })
     await zero.owner.client.organization.list()
-    await full(zero.owner.client, zero)
     expect(paths).toEqual([])
     await zero.owner.client.organization.checkSlug({ slug: 'free' })
     expect(paths).toEqual(['/api/auth/organization/check-slug'])

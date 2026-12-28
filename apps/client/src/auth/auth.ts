@@ -4,7 +4,7 @@ import { authApi, authOnDevice, authQueries, mutators } from '@steward/zero'
 import { organizationClient } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/react'
 import { authPlugin } from './auth-plugin'
-import { serverURL } from './servers'
+import { serverURL } from '../lib/servers'
 
 /** What auth calls run on while signed in. */
 export const current: { zero?: Zero; organizationId?: string } = {}
