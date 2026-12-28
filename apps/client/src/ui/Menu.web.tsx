@@ -33,7 +33,7 @@ export function Menu({ label, items, children }: MenuProps) {
         ref={menu}
         aria-label={label}
         onClick={e => e.target === e.currentTarget && close()}
-        style={{ ...dialog, background: theme.menu, color: theme.text }}
+        style={{ ...dialog, background: theme.menu, color: theme.text as string }}
       >
         <div role="menu" style={{ padding: '6px 0' }}>
           {items.map(({ title, danger, onPress }) => (
@@ -45,7 +45,7 @@ export function Menu({ label, items, children }: MenuProps) {
                 close()
                 onPress()
               }}
-              style={{ ...plain, ...item, color: danger ? theme.danger : theme.text }}
+              style={{ ...plain, ...item, color: (danger ? theme.danger : theme.text) as string }}
             >
               {title}
             </button>

@@ -1,39 +1,8 @@
-import {
-  Host,
-  Text as ExpoText,
-  TextInput,
-  type TextInputProps,
-  useNativeState,
-} from '@expo/ui'
-import type { ComponentProps } from 'react'
+import { Host, TextInput, type TextInputProps } from '@expo/ui'
 import { Alert, Platform, Text as NativeText } from 'react-native'
 import { useTheme } from './theme'
 
 const android = Platform.OS === 'android'
-
-/** Where the controls of the system go: each needs one around it. */
-function Control(props: ComponentProps<typeof Host>) {
-  return <Host colorScheme={useTheme().dark ? 'dark' : 'light'} ignoreSafeArea="all" {...props} />
-}
-
-/** As wide as what it says. */
-export function Text({ children }: { children: string }) {
-  return (
-    <Control matchContents style={{ marginRight: 16 }}>
-      <ExpoText textStyle={{ color: useTheme().text, fontSize: 16 }}>{children}</ExpoText>
-    </Control>
-  )
-}
-
-export function Title({ children = '' }: { children?: string }) {
-  return (
-    <Control matchContents={{ vertical: true }}>
-      <ExpoText textStyle={{ color: useTheme().text, fontSize: 24 }}>{children}</ExpoText>
-    </Control>
-  )
-}
-
-export const row = { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' } as const
 
 export function Button({ title, onPress }: { title: string; onPress: () => void }) {
   return (
@@ -48,13 +17,19 @@ export function Button({ title, onPress }: { title: string; onPress: () => void 
 }
 
 export function Field({ radius = 8, ...props }: TextInputProps & { radius?: number }) {
-  const { text, faint, border, background } = useTheme()
+  const { dark, text, faint, border, background } = useTheme()
   return (
-    <Control matchContents={{ vertical: true }} style={{ width: '100%', marginVertical: 8 }}>
+    <Host
+      colorScheme={dark ? 'dark' : 'light'}
+      ignoreSafeArea="all"
+      matchContents={{ vertical: true }}
+      style={{ width: '100%', marginVertical: 8 }}
+    >
       <TextInput
         placeholderTextColor={faint}
         cursorColor={text}
-        textStyle={{ color: text, fontSize: 16 }}
+        // iOS colours it by itself; the others have a string here.
+        textStyle={{ fontSize: 16, ...(Platform.OS !== 'ios' && { color: text as string }) }}
         style={{
           paddingHorizontal: 12,
           borderWidth: 1,
@@ -68,24 +43,7 @@ export function Field({ radius = 8, ...props }: TextInputProps & { radius?: numb
         }}
         {...props}
       />
-    </Control>
-  )
-}
-
-/** A field that hands over what was typed on enter, and empties. */
-export function Entry({ placeholder, onEnter }: { placeholder: string; onEnter: (text: string) => void }) {
-  const value = useNativeState('')
-  return (
-    <Field
-      value={value}
-      placeholder={placeholder}
-      autoCapitalize="none"
-      onSubmitEditing={text => {
-        if (!text.trim()) return
-        onEnter(text.trim())
-        value.value = ''
-      }}
-    />
+    </Host>
   )
 }
 
@@ -98,3 +56,19 @@ export async function report(call: Promise<{ error: { message?: string } | null 
   else Alert.alert(message)
   return false
 }
+
+/** Asks before something that can't be undone. */
+export const confirm = (question: string, action: string) =>
+  Platform.OS === 'web'
+    ? Promise.resolve(window.confirm(question))
+    : new Promise<boolean>(resolve =>
+        Alert.alert(
+          question,
+          undefined,
+          [
+            { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+            { text: action, style: 'destructive', onPress: () => resolve(true) },
+          ],
+          { cancelable: true, onDismiss: () => resolve(false) },
+        ),
+      )

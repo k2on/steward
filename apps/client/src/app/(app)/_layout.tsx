@@ -35,7 +35,20 @@ export default function AppLayout() {
             headerRight: () => <AccountMenu />,
           }}
         />
-        <Stack.Screen name="organization" options={{ title: 'Organization' }} />
+        <Stack.Screen
+          name="organization"
+          options={{
+            headerShown: false,
+            // Over the map, which elsewhere than on iOS stays in sight around it.
+            ...(Platform.OS === 'ios'
+              ? { presentation: 'modal' }
+              : {
+                  presentation: 'transparentModal',
+                  animation: 'slide_from_bottom',
+                  contentStyle: { backgroundColor: 'transparent' },
+                }),
+          }}
+        />
       </Stack>
     </ZeroProvider>
   )

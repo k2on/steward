@@ -5,10 +5,12 @@ import { useSession } from './session'
 
 export type Organization = QueryResultType<typeof queries.organizations>[number]
 
-/** The organizations one is in, and which of them is open. */
-export function useOrganizations() {
-  const { organizationId } = useSession()
+/** The organization that is open, and whether one may change it. */
+export function useOrganization() {
+  const { session, organizationId } = useSession()
   const [organizations] = useQuery(queries.organizations())
   const organization = organizations.find(o => o.id === organizationId) ?? organizations[0]
-  return { organizations, organization }
+  const userId = session?.userID
+  const role = organization?.members.find(m => m.userId === userId)?.role
+  return { organization, userId, manager: role === 'owner' || role === 'admin' }
 }

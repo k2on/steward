@@ -1,5 +1,4 @@
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
-import { useIsFocused } from 'expo-router'
 import { type ReactNode, useState } from 'react'
 import { Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native'
 import { ScreenStack, ScreenStackItem } from 'react-native-screens'
@@ -34,7 +33,6 @@ export function MapWithPane({ map, corner }: Props) {
   const { width, height } = useWindowDimensions()
   const wide = isWide(width)
   const insets = useInsets()
-  const focused = useIsFocused()
   const [typing, setTyping] = useState(false)
   const surface = surfaceIn(useTheme())
 
@@ -60,8 +58,7 @@ export function MapWithPane({ map, corner }: Props) {
           >
             {below}
           </ScreenStackItem>
-          {/* The system shows a sheet over everything, so also over the next page. */}
-          {!wide && focused && (
+          {!wide && (
             <ScreenStackItem
               screenId="pane"
               activityState={2}

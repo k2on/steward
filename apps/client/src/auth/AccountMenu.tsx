@@ -32,10 +32,10 @@ export function AccountMenu() {
 
 /** The picture, over the initial for when there is none (or it doesn't load). */
 function Avatar({ name, image }: { name?: string; image?: string | null }) {
-  const { link } = useTheme()
+  const { link, onLink } = useTheme()
   return (
     <View style={[styles.avatar, { backgroundColor: link }]}>
-      <Text style={styles.initial}>{name?.[0]?.toUpperCase()}</Text>
+      <Text style={[styles.initial, { color: onLink }]}>{name?.[0]?.toUpperCase()}</Text>
       {image && <Image source={{ uri: image }} style={StyleSheet.absoluteFill} />}
     </View>
   )
@@ -50,5 +50,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  initial: { color: 'white', fontSize: 18, fontWeight: '600' },
+  initial: { fontSize: 18, fontWeight: '600' },
 })
