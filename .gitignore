@@ -7,3 +7,4 @@ expo-env.d.ts
 /apps/client/ios
 /apps/client/android
 result
+*.gen.ts

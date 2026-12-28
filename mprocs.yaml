@@ -2,7 +2,7 @@ procs:
   client:
     shell: exec ./scripts/client.sh
   server:
-    shell: . ./scripts/env.sh && exec bun run --cwd apps/server dev
+    shell: . ./scripts/env.sh && until pg_isready -q -d $ZERO_UPSTREAM_DB; do sleep 0.2; done && exec bun run --cwd apps/server dev
     stop: SIGINT
   zero:
     shell: exec ./scripts/zero.sh

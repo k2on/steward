@@ -1,0 +1,21 @@
+{
+  "name": "@steward/auth-sync",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/api.ts",
+    "./local": "./src/local.ts",
+    "./client": "./src/client.ts",
+    "./server": "./src/server.ts"
+  },
+  "scripts": { "typecheck": "tsc" },
+  "dependencies": {
+    "@better-auth/core": "1.7.32",
+    "@rocicorp/zero": "catalog:",
+    "better-auth": "catalog:"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "typescript": "catalog:"
+  }
+}

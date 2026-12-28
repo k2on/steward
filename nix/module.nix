@@ -24,8 +24,8 @@ let
     Restart = "always";
     RestartSec = 5;
 
-    # Public and without a login so far: it reaches this host's loopback and
-    # Postgres's socket, nothing else on the network.
+    # Open to the internet: it reaches this host's loopback and Postgres's
+    # socket, nothing else on the network. The server gets a little more.
     IPAddressDeny = "any";
     IPAddressAllow = "localhost";
     RestrictAddressFamilies = [ "AF_UNIX" "AF_INET" "AF_INET6" "AF_NETLINK" ];
@@ -56,6 +56,22 @@ in
       type = lib.types.package;
       default = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
       defaultText = lib.literalExpression "steward's own package";
+    };
+    baseURL = lib.mkOption {
+      type = lib.types.str;
+      example = "https://steward.example.com";
+      description = "Where people reach the web app.";
+    };
+    oidc = {
+      issuer = lib.mkOption {
+        type = lib.types.str;
+        description = "The OpenID provider people sign in with. Its callback is <baseURL>/api/auth/callback/oidc.";
+      };
+      clientId = lib.mkOption { type = lib.types.str; };
+      clientSecretFile = lib.mkOption {
+        type = lib.types.str;
+        description = "A file with the client's secret; root's is fine.";
+      };
     };
     port = port 8080 "The web app, on loopback.";
     apiPort = port 3000 "What zero-cache calls for queries and mutations, on loopback. Not for the proxy.";
@@ -89,54 +105,65 @@ in
     systemd.slices.system-steward.sliceConfig.MemoryMax = cfg.memoryMax;
 
     systemd.services = {
-      # What zero-cache replicates: every table in public, those made later
-      # too. Only a superuser may say that, which Steward's role isn't.
-      steward-publication = {
-        description = "Steward's Postgres publication";
-        requires = [ "postgresql.target" ];
-        after = [ "postgresql.target" ];
-        path = [ config.services.postgresql.package ];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          User = "postgres";
-        };
-        script = ''
-          if [ -z "$(psql -d ${name} -Atc "SELECT 1 FROM pg_publication WHERE pubname = '${name}_public'")" ]; then
-            psql -d ${name} -v ON_ERROR_STOP=1 -c 'CREATE PUBLICATION ${name}_public FOR TABLES IN SCHEMA public'
-          fi
-        '';
-      };
-
       steward-server = {
         description = "Steward's web app and API";
         wantedBy = [ "multi-user.target" ];
         requires = [ "postgresql.target" ];
-        after = [ "postgresql.target" ];
+        after = [ "postgresql.target" "network-online.target" ];
+        wants = [ "network-online.target" ];
+        # It stops when the OpenID provider isn't up yet, so keep trying.
+        startLimitIntervalSec = 0;
         environment = database // {
           API_PORT = toString cfg.apiPort;
           WEB_PORT = toString cfg.port;
+          BASE_URL = cfg.baseURL;
+          AUTH_SECRET_FILE = "/var/lib/${name}/auth-secret";
+          OIDC_ISSUER = cfg.oidc.issuer;
+          OIDC_CLIENT_ID = cfg.oidc.clientId;
+          OIDC_CLIENT_SECRET_FILE = "%d/oidc";
         };
-        path = [ config.services.postgresql.package ];
-        preStart = "psql -d ${name} -q -v ON_ERROR_STOP=1 -f ${cfg.package}/share/steward/schema.sql";
+        # Signs the sessions; made once, kept here. A new one signs everyone out.
+        preStart = ''
+          [ -s "$AUTH_SECRET_FILE" ] || (umask 077; head -c 32 /dev/urandom | base64 -w0 > "$AUTH_SECRET_FILE")
+        '';
+        # Started means that the database is ready, which zero-cache waits for.
+        postStart = ''
+          until (exec 3<>/dev/tcp/localhost/${toString cfg.apiPort}) 2>/dev/null; do sleep 0.2; done
+        '';
         serviceConfig = common // {
           ExecStart = lib.getExe' cfg.package "steward-server";
+          LoadCredential = "oidc:${cfg.oidc.clientSecretFile}";
+          # The OpenID provider, by its public address, but not the networks
+          # this host is on, except for Tailscale's DNS.
+          IPAddressDeny = [
+            "10.0.0.0/8"
+            "100.64.0.0/10"
+            "169.254.0.0/16"
+            "172.16.0.0/12"
+            "192.168.0.0/16"
+            "fc00::/7"
+            "fe80::/10"
+          ];
+          IPAddressAllow = [ "localhost" "100.100.100.100" "fd7a:115c:a1e0::53" ];
         };
       };
 
       steward-zero = {
         description = "Steward's zero-cache";
         wantedBy = [ "multi-user.target" ];
-        requires = [ "postgresql.target" "steward-publication.service" ];
+        requires = [ "postgresql.target" ];
         wants = [ "steward-server.service" ];
-        after = [ "postgresql.target" "steward-publication.service" "steward-server.service" ];
+        after = [ "postgresql.target" "steward-server.service" ];
         environment = database // {
           NODE_ENV = "production";
           DO_NOT_TRACK = "1";
           ZERO_APP_ID = name;
-          ZERO_APP_PUBLICATIONS = "${name}_public";
+          ZERO_APP_PUBLICATIONS = "${name}_synced";
           ZERO_PORT = toString cfg.zeroPort;
           ZERO_REPLICA_FILE = "/var/lib/${name}/zero.db";
+          # The session, for the server to tell who is asking.
+          ZERO_QUERY_FORWARD_COOKIES = "true";
+          ZERO_MUTATE_FORWARD_COOKIES = "true";
           ZERO_QUERY_URL = "http://localhost:${toString cfg.apiPort}/query";
           ZERO_MUTATE_URL = "http://localhost:${toString cfg.apiPort}/mutate";
           # The Postgres is shared: leave its connections to the others.

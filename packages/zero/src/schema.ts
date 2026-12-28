@@ -1,14 +1,13 @@
-import { boolean, createBuilder, createSchema, string, table } from '@rocicorp/zero'
+import type { Schema } from './schema.gen'
 
-const task = table('task')
-  .columns({ id: string(), title: string(), done: boolean() })
-  .primaryKey('id')
+export { schema, zql } from './schema.gen'
 
-export const schema = createSchema({ tables: [task] })
-export const zql = createBuilder(schema)
+/** Who is asking. The server takes it from the session, never from the client. */
+export type Context = { userId: string; email: string; emailVerified: boolean }
 
 declare module '@rocicorp/zero' {
   interface DefaultTypes {
-    schema: typeof schema
+    schema: Schema
+    context: Context
   }
 }

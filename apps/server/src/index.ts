@@ -1,56 +1,64 @@
-import { mustGetMutator, mustGetQuery } from '@rocicorp/zero'
-import { handleMutateRequest, handleQueryRequest } from '@rocicorp/zero/server'
-import { zeroPostgresJS } from '@rocicorp/zero/server/adapters/postgresjs'
-import { mutators, queries, schema } from '@steward/zero'
+import { readFileSync } from 'node:fs'
+import { createApp } from './app'
+import { connect, migrateDatabase } from './db'
+import { publish } from './db/publication'
 
-const { API_PORT = '3000', WEB_PORT = '8080', WEB_DIR, ZERO_UPSTREAM_DB } = process.env
+const env = (name: string) => {
+  const value = process.env[name]
+  if (!value) throw new Error(`${name} is not set`)
+  return value
+}
+const { API_PORT = '3000', WEB_PORT = '3001', WEB_DIR, OIDC_ISSUER } = process.env
+// Set by scripts/env.sh alone: passwords, and calls from Expo's web server.
+const dev = process.env.STEWARD_DEV === '1'
 
-const dbProvider = zeroPostgresJS(schema, ZERO_UPSTREAM_DB!)
+const db = connect(env('ZERO_UPSTREAM_DB'))
+await migrateDatabase(db, process.env.MIGRATIONS_DIR ?? `${import.meta.dir}/../migrations`)
+await publish(db)
 
-// No auth yet: every client can read and write everything.
-const userID = null
+if (OIDC_ISSUER) {
+  // Better Auth would go on without it, and nobody could sign in. Stop instead:
+  // systemd tries again.
+  const { ok, status } = await fetch(`${OIDC_ISSUER}/.well-known/openid-configuration`)
+  if (!ok) throw new Error(`${OIDC_ISSUER} answered ${status}`)
+}
 
-// Only zero-cache calls this, so it stays on loopback.
-Bun.serve({
-  hostname: 'localhost',
-  port: API_PORT,
-  routes: {
-    '/query': {
-      POST: async request =>
-        Response.json(
-          await handleQueryRequest({
-            handler: (name, args) => mustGetQuery(queries, name).fn({ args }),
-            schema,
-            request,
-            userID,
-          }),
-        ),
-    },
-    '/mutate': {
-      POST: async request =>
-        Response.json(
-          await handleMutateRequest({
-            dbProvider,
-            handler: transact =>
-              transact((tx, name, args) => mustGetMutator(mutators, name).fn({ args, tx })),
-            request,
-            userID,
-          }),
-        ),
-    },
-  },
+const { api, web } = createApp(db, {
+  baseURL: env('BASE_URL'),
+  secret: process.env.AUTH_SECRET ?? readFileSync(env('AUTH_SECRET_FILE'), 'utf8').trim(),
+  webDir: WEB_DIR,
+  passwords: dev,
+  trustedOrigins: dev ? ['http://*:8081', 'exp://**'] : [],
+  oidc: OIDC_ISSUER
+    ? {
+        issuer: OIDC_ISSUER,
+        clientId: env('OIDC_CLIENT_ID'),
+        clientSecret: readFileSync(env('OIDC_CLIENT_SECRET_FILE'), 'utf8').trim(),
+      }
+    : undefined,
 })
 
-// In production this also serves the built web app; in dev, Expo does.
-if (WEB_DIR) {
-  Bun.serve({
-    hostname: '127.0.0.1',
-    port: WEB_PORT,
-    async fetch(request) {
-      const { pathname } = new URL(request.url)
-      const file = Bun.file(WEB_DIR + pathname)
-      if (pathname !== '/' && (await file.exists())) return new Response(file)
-      return new Response(Bun.file(`${WEB_DIR}/index.html`))
-    },
-  })
+// Only zero-cache calls this, so it stays on loopback.
+Bun.serve({ hostname: 'localhost', port: API_PORT, fetch: api })
+
+// In dev the app is on Expo's port and, on a phone, another device.
+Bun.serve({
+  hostname: dev ? '::' : '127.0.0.1',
+  port: WEB_PORT,
+  fetch: dev ? withCors(web) : web,
+})
+
+function withCors(handler: (request: Request) => Promise<Response>) {
+  return async (request: Request) => {
+    const origin = request.headers.get('origin')
+    const allowed = origin && new URL(origin).port === '8081'
+    const response =
+      request.method === 'OPTIONS' ? new Response(null, { status: 204 }) : await handler(request)
+    if (allowed) {
+      response.headers.set('access-control-allow-origin', origin)
+      response.headers.set('access-control-allow-credentials', 'true')
+      response.headers.set('access-control-allow-headers', 'content-type')
+    }
+    return response
+  }
 }

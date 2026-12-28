@@ -4,8 +4,8 @@ cd "$(dirname "$0")/.."
 . ./scripts/env.sh
 root=$(pwd -P)
 
-until pg_isready -q -d "$ZERO_UPSTREAM_DB"; do sleep 0.2; done
-psql "$ZERO_UPSTREAM_DB" -q -v ON_ERROR_STOP=1 -f apps/server/schema.sql
+# The server prepares the database, then listens.
+until curl -s -o /dev/null localhost:3000; do sleep 0.2; done
 
 # zero-cache workers run in their own sessions, so they must be stopped explicitly.
 trap 'pkill -KILL -f "$root/.*zero-cache" || true' EXIT

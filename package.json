@@ -5,12 +5,16 @@
     "packages": ["apps/*", "packages/*"],
     "catalog": {
       "@rocicorp/zero": "1.13.0",
+      "@types/bun": "^1.4.0",
+      "better-auth": "1.7.32",
       "typescript": "~6.0.3"
     }
   },
   "scripts": {
-    "dev": "mprocs",
-    "typecheck": "bun run --filter '*' typecheck"
+    "generate": "bun run --cwd apps/server generate",
+    "dev": "bun run generate && mprocs",
+    "test": "bun run generate && bun run --cwd apps/server test",
+    "typecheck": "bun run generate && bun run --filter '*' typecheck"
   },
   "trustedDependencies": ["@rocicorp/zero-sqlite3"]
 }

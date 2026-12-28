@@ -4,15 +4,27 @@
   "type": "module",
   "scripts": {
     "dev": "bun --watch src/index.ts",
-    "zero": "zero-cache-dev",
+    "generate": "bun scripts/generate.ts",
+    "db:generate": "bun run generate && drizzle-kit generate",
+    "test": "bun test --timeout 30000",
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@better-auth/core": "1.7.32",
+    "@better-auth/drizzle-adapter": "1.7.32",
+    "@better-auth/expo": "1.7.32",
     "@rocicorp/zero": "catalog:",
-    "@steward/zero": "workspace:*"
+    "@steward/auth-sync": "workspace:*",
+    "@steward/zero": "workspace:*",
+    "better-auth": "catalog:",
+    "drizzle-orm": "^0.45.4",
+    "postgres": "^3.4.5"
   },
   "devDependencies": {
-    "@types/bun": "latest",
+    "@types/bun": "catalog:",
+    "auth": "1.7.32",
+    "drizzle-kit": "^0.31.11",
+    "drizzle-zero": "0.21.0",
     "typescript": "catalog:"
   }
 }

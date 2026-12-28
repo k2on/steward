@@ -23,6 +23,7 @@ let
           ../bun.lock
           ../apps/client/package.json
           ../apps/server/package.json
+          ../packages/auth-sync/package.json
           ../packages/zero/package.json
         ];
       };
@@ -41,8 +42,8 @@ let
       outputHashAlgo = "sha256";
       outputHash = hash;
     };
-  buildDeps = deps "build" "sha256-FYp10gsZe8BHEUwtb8WB015evBvp3JEOuoVD01BBYwo=" "";
-  runtimeDeps = deps "runtime" "sha256-qXgRGDtyUmiAmXfWuKzxvqZ+d991x24j7QDFCoo1Nhs=" "--production --filter @steward/server";
+  buildDeps = deps "build" "sha256-4a9AFQKsqAYXdwORXu1QrK7VZCi36twidOtM69OnrAY=" "";
+  runtimeDeps = deps "runtime" "sha256-vvx7xMUtMR34QuTa5dpbXz8FjNqmjWxCh2uzjHVz8Kc=" "--production --filter @steward/server";
 in
 stdenvNoCC.mkDerivation {
   pname = "steward";
@@ -68,6 +69,7 @@ stdenvNoCC.mkDerivation {
     cp -r ${buildDeps}/. .
     chmod -R u+w .
     patchShebangs node_modules
+    bun run generate
     (cd apps/client && node ../../node_modules/expo/bin/cli export --platform web --max-workers $NIX_BUILD_CORES --output-dir $TMPDIR/web)
     bun build apps/server/src/index.ts --target bun --outfile $TMPDIR/server.js
     runHook postBuild
@@ -75,10 +77,11 @@ stdenvNoCC.mkDerivation {
   installPhase = ''
     runHook preInstall
     mkdir -p $out/share/steward $out/bin
-    cp -r $TMPDIR/web $TMPDIR/server.js apps/server/schema.sql $out/share/steward/
+    cp -r $TMPDIR/web $TMPDIR/server.js apps/server/migrations $out/share/steward/
     makeWrapper ${lib.getExe bun} $out/bin/steward-server \
       --add-flags $out/share/steward/server.js \
-      --set-default WEB_DIR $out/share/steward/web
+      --set-default WEB_DIR $out/share/steward/web \
+      --set-default MIGRATIONS_DIR $out/share/steward/migrations
     # It starts its workers with the node on PATH.
     makeWrapper ${lib.getExe nodejs} $out/bin/steward-zero \
       --add-flags ${runtimeDeps}/node_modules/@rocicorp/zero/out/zero/src/cli.js \
