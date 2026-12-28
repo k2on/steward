@@ -2,13 +2,19 @@ import { useQuery, useZero, ZeroProvider } from '@rocicorp/zero/react'
 import Constants from 'expo-constants'
 import { randomUUID } from 'expo-crypto'
 import { useState } from 'react'
-import { FlatList, Text, TextInput, View } from 'react-native'
+import { FlatList, Platform, Text, TextInput, View } from 'react-native'
 import { mutators, queries, schema } from '@steward/zero'
 import { kvStore } from './kv-store'
 
-// In dev, zero-cache runs on the same machine as Metro, so reuse Metro's host.
-const host = Constants.expoConfig?.hostUri?.split(':')[0] ?? 'localhost'
-const cacheURL = process.env.EXPO_PUBLIC_ZERO_URL ?? `http://${host}:4848`
+function defaultZeroURL() {
+  // The deployed web app and zero-cache share a hostname.
+  if (Platform.OS === 'web' && !__DEV__) return window.location.origin
+  // In dev, zero-cache runs on the same machine as Metro, so reuse Metro's host.
+  const host = Constants.expoConfig?.hostUri?.split(':')[0] ?? 'localhost'
+  return `http://${host}:4848`
+}
+
+const cacheURL = process.env.EXPO_PUBLIC_ZERO_URL ?? defaultZeroURL()
 
 export default function App() {
   return (
