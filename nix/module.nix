@@ -128,7 +128,11 @@ in
         '';
         # Started means that the database is ready, which zero-cache waits for.
         postStart = ''
-          until (exec 3<>/dev/tcp/localhost/${toString cfg.apiPort}) 2>/dev/null; do sleep 0.2; done
+          until (exec 3<>/dev/tcp/localhost/${toString cfg.apiPort}) 2>/dev/null; do
+            # It stopped: fail now, to be started again.
+            kill -0 "$MAINPID" 2>/dev/null || exit 1
+            sleep 0.2
+          done
         '';
         serviceConfig = common // {
           ExecStart = lib.getExe' cfg.package "steward-server";

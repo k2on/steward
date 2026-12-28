@@ -26,4 +26,5 @@ export const auth = createAuthClient({
 })
 
 /** On a phone, zero-cache is given the session's cookie as a token. */
-export const authToken = () => (authPlugin ? (auth as any).getCookie() : undefined) as string | undefined
+export const authToken = async () =>
+  authPlugin && (auth as unknown as { getCookie(): Promise<string> }).getCookie()
