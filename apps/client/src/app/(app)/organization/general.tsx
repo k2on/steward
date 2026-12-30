@@ -1,11 +1,9 @@
-import { FieldGroup, Text, TextInput, useNativeState } from '@expo/ui'
+import { FieldGroup, Text, useNativeState } from '@expo/ui'
 import { useEffect, useRef } from 'react'
-import { Platform } from 'react-native'
 import { auth } from '../../../auth/auth'
 import { type Organization, useOrganization } from '../../../auth/organization'
 import { report } from '../../../ui/controls'
-import { Form } from '../../../ui/Form'
-import { useTheme } from '../../../ui/theme'
+import { Form, FormInput } from '../../../ui/Form'
 
 export default function GeneralPage() {
   const { organization, manager } = useOrganization()
@@ -21,7 +19,6 @@ export default function GeneralPage() {
 
 /** Saves on enter, and when the field or the page is left. */
 function Name({ id, name }: Organization) {
-  const { text, faint } = useTheme()
   const value = useNativeState(name)
   const typed = useRef(name)
   const saved = useRef(name)
@@ -59,21 +56,15 @@ function Name({ id, name }: Organization) {
   }, [])
 
   return (
-    <TextInput
+    <FormInput
       value={value}
       placeholder="Name"
-      placeholderTextColor={faint}
-      cursorColor={text}
       onChangeText={text => {
         typed.current = text
       }}
       onSubmitEditing={save}
       onBlur={save}
       returnKeyType="done"
-      // On web it has a box of its own, inside the one of the form.
-      style={Platform.OS === 'web' ? { borderWidth: 0, paddingHorizontal: 0, backgroundColor: 'transparent' } : undefined}
-      // iOS colours it by itself; the others have a string here.
-      textStyle={{ fontSize: 16, ...(Platform.OS !== 'ios' && { color: text as string }) }}
     />
   )
 }

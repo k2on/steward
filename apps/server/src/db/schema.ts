@@ -1,5 +1,5 @@
 import { relations } from 'drizzle-orm'
-import { index, integer, jsonb, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
+import { index, integer, jsonb, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core'
 import { organization } from './auth.gen'
 
 // After a change here or to the auth config: bun run db:generate
@@ -103,11 +103,54 @@ export const part = pgTable(
   t => [index().on(t.buildingId)],
 )
 
+/** Something that is looked after, with a history: a side of a wall, or what one walks on in a room. */
+export const item = pgTable(
+  'item',
+  {
+    id: text().primaryKey(),
+    buildingId: text('building_id')
+      .notNull()
+      .references(() => building.id, { onDelete: 'cascade' }),
+    floorId: text('floor_id')
+      .notNull()
+      .references(() => floor.id, { onDelete: 'cascade' }),
+    roomId: text('room_id')
+      .notNull()
+      .references(() => room.id, { onDelete: 'cascade' }),
+    /** The wall, on the side of the room. Without one, it is what one walks on. */
+    wallId: text('wall_id').references(() => wall.id, { onDelete: 'cascade' }),
+  },
+  t => [index().on(t.buildingId), index().on(t.floorId), index().on(t.roomId), index().on(t.wallId)],
+)
+
+/** What was done to an item. */
+export const record = pgTable(
+  'record',
+  {
+    id: text().primaryKey(),
+    itemId: text('item_id')
+      .notNull()
+      .references(() => item.id, { onDelete: 'cascade' }),
+    type: text().notNull(),
+    /** As much of it as is known: 2024, 2024-03 or 2024-03-15. */
+    date: text().notNull(),
+    /** In cents. */
+    cost: integer(),
+    supplier: text().notNull(),
+    note: text().notNull(),
+    /** What only some types have, such as a colour. */
+    details: jsonb().$type<{ [field: string]: string }>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  t => [index().on(t.itemId)],
+)
+
 export const buildingRelations = relations(building, ({ one, many }) => ({
   organization: one(organization, { fields: [building.organizationId], references: [organization.id] }),
   floors: many(floor),
   rooms: many(room),
   parts: many(part),
+  items: many(item),
 }))
 export const floorRelations = relations(floor, ({ one, many }) => ({
   building: one(building, { fields: [floor.buildingId], references: [building.id] }),
@@ -123,6 +166,13 @@ export const roomRelations = relations(room, ({ one, many }) => ({
 }))
 export const partRelations = relations(part, ({ one }) => ({
   building: one(building, { fields: [part.buildingId], references: [building.id] }),
+}))
+export const itemRelations = relations(item, ({ one, many }) => ({
+  building: one(building, { fields: [item.buildingId], references: [building.id] }),
+  records: many(record),
+}))
+export const recordRelations = relations(record, ({ one }) => ({
+  item: one(item, { fields: [record.itemId], references: [item.id] }),
 }))
 export const roomOutlineRelations = relations(roomOutline, ({ one }) => ({
   room: one(room, { fields: [roomOutline.roomId], references: [room.id] }),

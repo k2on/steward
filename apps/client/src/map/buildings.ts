@@ -35,20 +35,34 @@ export const isSame = (a: Place, b: Place) => isIn(a, b) && isIn(b, a)
 export const roomsOn = (building: Building, floor: Floor) =>
   building.rooms.filter(room => floor.outlines.some(o => o.roomId === room.id))
 
-/** The walls around a room: those that run along its outline. */
+/** The walls around a room, in the order in which one passes them: those along its outline. */
 export function wallsOf(floor: Floor, roomId: string): Wall[] {
   const points = floor.outlines.find(o => o.roomId === roomId)?.points ?? []
-  return floor.walls.filter(wall =>
-    points.some(([ax, ay], i) => {
-      const [bx, by] = points[(i + 1) % points.length]!
-      const length = Math.hypot(bx - ax, by - ay)
-      const [ux, uy] = [(bx - ax) / length, (by - ay) / length]
-      const along = (x: number, y: number) => (x - ax) * ux + (y - ay) * uy
-      const beside = (x: number, y: number) => Math.abs((x - ax) * uy - (y - ay) * ux)
-      const { x1, y1, x2, y2, thickness } = wall
-      if (beside(x1, y1) > thickness || beside(x2, y2) > thickness) return false
-      const [from, to] = [along(x1, y1), along(x2, y2)].sort((a, b) => a - b) as [number, number]
-      return Math.min(to, length) - Math.max(from, 0) > thickness
-    }),
-  )
+  const along = points.flatMap(([ax, ay], i) => {
+    const [bx, by] = points[(i + 1) % points.length]!
+    const length = Math.hypot(bx - ax, by - ay)
+    const [ux, uy] = [(bx - ax) / length, (by - ay) / length]
+    const ahead = (x: number, y: number) => (x - ax) * ux + (y - ay) * uy
+    const beside = (x: number, y: number) => Math.abs((x - ax) * uy - (y - ay) * ux)
+    const start = ({ x1, y1, x2, y2 }: Wall) => Math.min(ahead(x1, y1), ahead(x2, y2))
+    return floor.walls
+      .filter(wall => {
+        const { x1, y1, x2, y2, thickness } = wall
+        if (beside(x1, y1) > thickness || beside(x2, y2) > thickness) return false
+        const end = Math.max(ahead(x1, y1), ahead(x2, y2))
+        return Math.min(end, length) - Math.max(start(wall), 0) > thickness
+      })
+      .sort((a, b) => start(a) - start(b))
+  })
+  return [...new Set(along)]
+}
+
+export const lengthOf = ({ x1, y1, x2, y2 }: Wall) => Math.hypot(x2 - x1, y2 - y1)
+export const showMetres = (mm: number) => `${(mm / 1000).toFixed(1)} m`
+
+/** What a part of a room is called. */
+export function partName(floor: Floor, { roomId, part }: Place) {
+  if (part === SURFACE) return 'Floor'
+  const index = roomId ? wallsOf(floor, roomId).findIndex(({ id }) => id === part) : -1
+  return index < 0 ? undefined : `Wall ${index + 1}`
 }

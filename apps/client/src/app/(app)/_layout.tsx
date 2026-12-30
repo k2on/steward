@@ -2,6 +2,7 @@ import type { Zero } from '@rocicorp/zero'
 import { ZeroProvider } from '@rocicorp/zero/react'
 import { mutators, schema } from '@steward/zero'
 import { Stack } from 'expo-router'
+import type { ComponentProps } from 'react'
 import { Platform } from 'react-native'
 import { AccountMenu } from '../../auth/AccountMenu'
 import { current } from '../../auth/auth'
@@ -15,6 +16,18 @@ export const unstable_settings = { initialRouteName: 'index' }
 // Not inline: ZeroProvider starts over whenever this is another function.
 const init = (zero: Zero) => {
   current.zero = zero
+}
+
+/** Elsewhere than on iOS, the map stays in sight around it. */
+const overMap: ComponentProps<typeof Stack.Screen>['options'] = {
+  headerShown: false,
+  ...(Platform.OS === 'ios'
+    ? { presentation: 'modal' }
+    : {
+        presentation: 'transparentModal',
+        animation: 'slide_from_bottom',
+        contentStyle: { backgroundColor: 'transparent' },
+      }),
 }
 
 /** Everything in this folder is for people who are signed in, and has Zero. */
@@ -35,20 +48,8 @@ export default function AppLayout() {
             headerRight: () => <AccountMenu />,
           }}
         />
-        <Stack.Screen
-          name="organization"
-          options={{
-            headerShown: false,
-            // Over the map, which elsewhere than on iOS stays in sight around it.
-            ...(Platform.OS === 'ios'
-              ? { presentation: 'modal' }
-              : {
-                  presentation: 'transparentModal',
-                  animation: 'slide_from_bottom',
-                  contentStyle: { backgroundColor: 'transparent' },
-                }),
-          }}
-        />
+        <Stack.Screen name="organization" options={overMap} />
+        <Stack.Screen name="record" options={overMap} />
       </Stack>
     </ZeroProvider>
   )

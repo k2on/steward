@@ -12,5 +12,8 @@ export const synced = {
   wall: { id: true, floorId: true, x1: true, y1: true, x2: true, y2: true, thickness: true, height: true },
   room: { id: true, buildingId: true, name: true },
   part: { id: true, buildingId: true, name: true, elevation: true, height: true, base: true, top: true },
+  item: { id: true, buildingId: true, floorId: true, roomId: true, wallId: true },
+  // biome-ignore format: a line each
+  record: { id: true, itemId: true, type: true, date: true, cost: true, supplier: true, note: true, details: true, createdAt: true },
   roomOutline: { roomId: true, floorId: true, points: true },
 } as const

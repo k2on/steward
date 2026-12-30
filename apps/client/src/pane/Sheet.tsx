@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, Keyboard, PanResponder, Platform, StyleSheet, View, type ViewStyle } from 'react-native'
 import { FIRST_DETENT, detents } from './layout'
+import { SheetContext } from './PaneScroll'
 import { useTheme } from '../ui/theme'
 import { useInsets } from '../ui/useInsets'
 
@@ -11,6 +12,8 @@ type Props = {
   surface?: ViewStyle
   /** Whether it goes to its tallest, as the sheets of iOS do for the keyboard. */
   full: boolean
+  /** When this becomes something else, there is something to see: it comes up from its lowest. */
+  subject?: string
   children: ReactNode
 }
 
@@ -31,7 +34,7 @@ export function Sheet(props: Props) {
   )
 }
 
-function Panel({ height, surface, full, children }: Props & { height: number }) {
+function Panel({ height, surface, full, subject, children }: Props & { height: number }) {
   const { top, bottom } = useInsets()
   const { border } = useTheme()
   const [detent, setDetent] = useState(FIRST_DETENT)
@@ -50,6 +53,11 @@ function Panel({ height, surface, full, children }: Props & { height: number }) 
       mass: 1,
       useNativeDriver: Platform.OS !== 'web',
     }).start()
+  useEffect(() => {
+    if (subject) setDetent(detent => Math.max(detent, FIRST_DETENT))
+  }, [subject])
+
+  const atTop = useRef(true)
   const latest = useRef({ stops, rest, settle })
   latest.current = { stops, rest, settle }
   useEffect(() => latest.current.settle(rest), [rest])
@@ -65,7 +73,10 @@ function Panel({ height, surface, full, children }: Props & { height: number }) 
       settle(stops[nearest]!)
     }
     return PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_, { dx, dy }) => Math.abs(dy) > 4 && Math.abs(dy) > Math.abs(dx),
+      onMoveShouldSetPanResponderCapture: (_, { dx, dy }) => {
+        const scrolls = latest.current.rest === 0 && (dy < 0 || !atTop.current)
+        return !scrolls && Math.abs(dy) > 4 && Math.abs(dy) > Math.abs(dx)
+      },
       onPanResponderMove: (_, { dy }) => {
         const to = latest.current.rest + dy
         const lowest = Math.max(...latest.current.stops)
@@ -82,10 +93,10 @@ function Panel({ height, surface, full, children }: Props & { height: number }) 
   return (
     <Animated.View
       {...pan.panHandlers}
-      style={[styles.panel, surface, { height: tallest + SPARE, transform: [{ translateY: down }] }]}
+      style={[styles.panel, surface, { height: tallest + SPARE, paddingBottom: SPARE + bottom, transform: [{ translateY: down }] }]}
     >
       <View style={[styles.grabber, { backgroundColor: border }]} />
-      {children}
+      <SheetContext value={{ tallest: rest === 0, atTop }}>{children}</SheetContext>
     </Animated.View>
   )
 }

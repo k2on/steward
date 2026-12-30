@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react'
 import { Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native'
 import { ScreenStack, ScreenStackItem } from 'react-native-screens'
 import { detents, FIRST_DETENT, isWide, PANE_WIDTH } from './layout'
+import { PaneScroll } from './PaneScroll'
 import type { SearchToken } from './search'
 import { SearchField } from './SearchField'
 import { Sheet } from './Sheet'
@@ -19,6 +20,9 @@ type Props = {
   onSearch: (text: string) => void
   /** In the pane, under the search. */
   children: ReactNode
+  /** In the pane instead of the search and what is under it; `subject` is what it is about. */
+  page?: ReactNode
+  subject?: string
 }
 
 const hidden = { hidden: true }
@@ -36,7 +40,7 @@ const surfaceIn = (theme: Theme): ViewStyle | undefined =>
       : { backgroundColor: theme.pane, elevation: 8 }
 
 /** A map filling the screen; over it a pane: a sheet, or on the left if there is room. */
-export function MapWithPane({ map, left, right, tokens, onSearch, children }: Props) {
+export function MapWithPane({ map, left, right, tokens, onSearch, children, page, subject }: Props) {
   const { width, height } = useWindowDimensions()
   const wide = isWide(width)
   const insets = useInsets()
@@ -53,6 +57,13 @@ export function MapWithPane({ map, left, right, tokens, onSearch, children }: Pr
       <View style={[styles.corner, { top, right: insets.right + 16 }]}>{right}</View>
     </>
   )
+  const content = (onTyping?: (typing: boolean) => void) =>
+    page ?? (
+      <>
+        <SearchField tokens={tokens} onChangeText={onSearch} onTyping={onTyping} />
+        <PaneScroll>{children}</PaneScroll>
+      </>
+    )
   return (
     <View style={styles.screen}>
       {Platform.OS === 'ios' ? (
@@ -81,8 +92,7 @@ export function MapWithPane({ map, left, right, tokens, onSearch, children }: Pr
               contentStyle={surface && { backgroundColor: surface.backgroundColor }}
             >
               <View style={styles.sheet}>
-                <SearchField tokens={tokens} onChangeText={onSearch} />
-                {children}
+                {content()}
               </View>
             </ScreenStackItem>
           )}
@@ -91,9 +101,8 @@ export function MapWithPane({ map, left, right, tokens, onSearch, children }: Pr
         <>
           {below}
           {!wide && (
-            <Sheet surface={surface} full={typing}>
-              <SearchField tokens={tokens} onChangeText={onSearch} onTyping={setTyping} />
-              {children}
+            <Sheet surface={surface} full={typing} subject={subject}>
+              {content(setTyping)}
             </Sheet>
           )}
         </>
@@ -106,8 +115,7 @@ export function MapWithPane({ map, left, right, tokens, onSearch, children }: Pr
             { left: insets.left + 16, top: insets.top + 16, bottom: insets.bottom + 16 },
           ]}
         >
-          <SearchField tokens={tokens} onChangeText={onSearch} />
-          {children}
+          {content()}
         </GlassView>
       )}
     </View>
@@ -117,6 +125,6 @@ export function MapWithPane({ map, left, right, tokens, onSearch, children }: Pr
 const styles = StyleSheet.create({
   screen: { flex: 1, overflow: 'hidden' },
   corner: { position: 'absolute' },
-  sheet: { padding: 16, paddingTop: 18 },
+  sheet: { flex: 1, padding: 16, paddingTop: 18, paddingBottom: 0 },
   side: { position: 'absolute', width: PANE_WIDTH, borderRadius: 28, padding: 20, overflow: 'hidden' },
 })

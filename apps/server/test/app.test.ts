@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { endpointsOf } from '@steward/auth-sync/server'
-import { authApi, queries } from '@steward/zero'
+import { authApi, mutators, queries, type RecordInput } from '@steward/zero'
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api'
 import { eq } from 'drizzle-orm'
 import journal from '../migrations/meta/_journal.json'
 import { migrateDatabase } from '../src/db'
 import { publish } from '../src/db/publication'
 import * as tables from '../src/db/schema'
-import { building, floor, member, organization, part, room, roomOutline, wall } from '../src/db/schema'
+import { building, floor, member, organization, part, record, room, roomOutline, wall } from '../src/db/schema'
 import { addMember, type App, type Backend, type Person, signUp, startBackend, synced, until } from './harness'
 import { startIdentityProvider } from './identity-provider'
 
@@ -73,7 +73,7 @@ test('only what synced.ts lists reaches a device', async () => {
     WHERE pubname = 'steward_synced' ORDER BY 1`
   const before = await published()
   expect(before.map(t => t.tablename)).toEqual([
-    'building', 'floor', 'member', 'organization', 'part', 'room', 'room_outline', 'user', 'wall',
+    'building', 'floor', 'item', 'member', 'organization', 'part', 'record', 'room', 'room_outline', 'user', 'wall',
   ])
   await publish(app.db)
   expect(await published()).toEqual(before)
@@ -117,6 +117,43 @@ test('a building syncs to its organization alone', async () => {
     parts: [{ name: 'Roof', base: square }],
   })
   expect(await buildingsOf(bob)).toEqual([])
+})
+
+test('records are kept by the organization of the building alone', async () => {
+  const place = { buildingId: 'b', floorId: 'f', roomId: 'r', wallId: 'w' }
+  const painted = {
+    id: 'one', place, type: 'painted', date: '2024-03', cost: 124000, supplier: 'Paint shop', note: '', details: { color: 'White' },
+  }
+  const save = async (person: Person, record: RecordInput) =>
+    (await person.zero.mutate(mutators.record.save(record)).server).type
+  const itemsOf = (person: Person) => person.zero.run(queries.items('b'), { type: 'complete' })
+  await until('the building', async () => (await alice.zero.run(queries.buildings(), { type: 'complete' })).length)
+
+  expect(await save(alice, painted)).toBe('success')
+  expect(await save(alice, { ...painted, id: 'two', date: '2016', cost: null })).toBe('success')
+  expect(await save(alice, { ...painted, date: '2024-04-02' })).toBe('success')
+  const [wall] = await until('both', async () => {
+    const items = await itemsOf(alice)
+    return items[0]?.records.length === 2 && items
+  }) as Awaited<ReturnType<typeof itemsOf>>
+  expect(wall!.wallId).toBe('w')
+  expect(wall!.records.map(r => [r.id, r.date])).toEqual([['one', '2024-04-02'], ['two', '2016']])
+
+  // Bob sees none of it, and can neither add, change nor remove any.
+  expect(await itemsOf(bob)).toEqual([])
+  expect(await save(bob, { ...painted, id: 'three' })).toBe('error')
+  expect(await save(bob, { ...painted, note: 'Bob was here' })).toBe('error')
+  await bob.zero.mutate(mutators.record.remove({ id: 'one' })).server
+  expect(await app.db.select().from(record).where(eq(record.id, 'one'))).toMatchObject([{ note: '' }])
+
+  // Nor does nonsense get in, or a record move to another item.
+  for (const date of ['2024-13', '2024-02-30', 'March', ''])
+    expect(await save(alice, { ...painted, date })).toBe('error')
+  expect(await save(alice, { ...painted, place: { ...place, wallId: null } })).toBe('error')
+  expect(await save(alice, { ...painted, id: 'four', place: { ...place, wallId: 'none' } })).toBe('error')
+
+  await alice.zero.mutate(mutators.record.remove({ id: 'one' })).server
+  expect(await app.db.select().from(record)).toHaveLength(1)
 })
 
 test('an endpoint and its Zero mutation roll back together', async () => {

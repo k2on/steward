@@ -4,12 +4,13 @@ import { useTheme } from './theme'
 
 const android = Platform.OS === 'android'
 
-export function Button({ title, onPress }: { title: string; onPress: () => void }) {
+export function Button({ title, danger, onPress }: { title: string; danger?: boolean; onPress: () => void }) {
+  const theme = useTheme()
   return (
     <NativeText
       role="button"
       onPress={onPress}
-      style={{ paddingVertical: 8, marginRight: 16, fontSize: 16, color: useTheme().link }}
+      style={{ paddingVertical: 8, marginRight: 16, fontSize: 16, color: danger ? theme.danger : theme.link }}
     >
       {title}
     </NativeText>

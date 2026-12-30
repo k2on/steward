@@ -2,7 +2,18 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { count } from '../lib/count'
 import { keepsFocus } from '../ui/keepsFocus'
 import { useTheme } from '../ui/theme'
-import { type Building, isIn, isSame, type Place, roomsOn, SURFACE, wallsOf } from './buildings'
+import {
+  type Building,
+  isIn,
+  isSame,
+  lengthOf,
+  partName,
+  type Place,
+  roomsOn,
+  showMetres,
+  SURFACE,
+  wallsOf,
+} from './buildings'
 
 type Props = {
   building: Building
@@ -12,6 +23,8 @@ type Props = {
   hovered?: Place
   /** What was typed: all of its words are in the names that are shown. */
   search: string
+  /** What to say of a part of a room, if there is something. */
+  aboutPart: (place: Place) => string | undefined
   onChoose: (place: Place) => void
   onHover: (place?: Place) => void
 }
@@ -19,16 +32,19 @@ type Props = {
 type Row = { place: Place; name: string; about?: string }
 
 /** The floors, the highest first, with their rooms for a search; or the rooms of one, or the parts of a room. */
-function rowsOf(building: Building, { floorId, roomId }: Place, searching: boolean): Row[] {
+function rowsOf(
+  building: Building,
+  { floorId, roomId }: Place,
+  searching: boolean,
+  aboutPart: Props['aboutPart'],
+): Row[] {
   const floor = building.floors.find(f => f.id === floorId)
   if (floor && roomId) {
-    const surface = { place: { floorId, roomId, part: SURFACE }, name: 'Floor' }
-    const walls = wallsOf(floor, roomId).map(({ id, x1, y1, x2, y2 }, i) => ({
-      place: { floorId, roomId, part: id },
-      name: wallName(i),
-      about: `${(Math.hypot(x2 - x1, y2 - y1) / 1000).toFixed(1)} m`,
-    }))
-    return [surface, ...walls]
+    return [SURFACE, ...wallsOf(floor, roomId).map(wall => wall.id)].map(part => {
+      const place = { floorId, roomId, part }
+      const wall = floor.walls.find(({ id }) => id === part)
+      return { place, name: partName(floor, place)!, about: aboutPart(place) ?? (wall && showMetres(lengthOf(wall))) }
+    })
   }
   const roomsIn = (floor: Building['floors'][number], about?: string) =>
     roomsOn(building, floor).map(({ id, name }) => ({ place: { floorId: floor.id, roomId: id }, name, about }))
@@ -44,21 +60,11 @@ function rowsOf(building: Building, { floorId, roomId }: Place, searching: boole
   ]
 }
 
-const wallName = (index: number) => `Wall ${index + 1}`
-
-/** What a part of a room is called. */
-export function partName(building: Building, { floorId, roomId, part }: Place) {
-  if (part === SURFACE) return 'floor'
-  const floor = building.floors.find(f => f.id === floorId)
-  const index = floor && roomId ? wallsOf(floor, roomId).findIndex(w => w.id === part) : -1
-  return index < 0 ? undefined : wallName(index).toLowerCase()
-}
-
 /** What there is to choose. */
-export function PlaceList({ building, place: chosen, hovered, search, onChoose, onHover }: Props) {
-  const { text, faint, border, link, selected } = useTheme()
+export function PlaceList({ building, place: chosen, hovered, search, aboutPart, onChoose, onHover }: Props) {
+  const { text, faint, border, selected } = useTheme()
   const words = search.toLowerCase().split(/\s+/).filter(Boolean)
-  const rows = rowsOf(building, chosen, words.length > 0).filter(({ name }) =>
+  const rows = rowsOf(building, chosen, words.length > 0, aboutPart).filter(({ name }) =>
     words.every(word => name.toLowerCase().includes(word)),
   )
   // What is pointed at on the map may not be here itself, but what it is in.
@@ -85,7 +91,7 @@ export function PlaceList({ building, place: chosen, hovered, search, onChoose, 
         >
           <Text
             numberOfLines={1}
-            style={{ flexShrink: 1, color: isSame(row.place, chosen) ? link : text, fontSize: 17 }}
+            style={{ flexShrink: 1, color: text, fontSize: 17 }}
           >
             {row.name}
           </Text>

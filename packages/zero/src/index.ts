@@ -1,4 +1,5 @@
 export { authApi, authOnDevice } from './auth-api'
 export { mutators } from './mutators'
 export { authQueries, queries } from './queries'
+export { type ItemPlace, itemIdOf, partialDate, type RecordInput } from './records'
 export { type Context, schema, zql } from './schema'

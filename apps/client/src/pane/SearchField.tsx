@@ -2,6 +2,7 @@ import { type TextInputRef, useNativeState } from '@expo/ui'
 import { useEffect, useRef, useState } from 'react'
 import { Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { keepsFocus } from '../ui/keepsFocus'
+import { Cross } from '../ui/Cross'
 import { useTheme } from '../ui/theme'
 import { Field } from '../ui/controls'
 import { type SearchFieldProps, type SearchToken, useSearchText } from './search'
@@ -14,7 +15,10 @@ export function SearchField(props: SearchFieldProps) {
   const { text, change, clear } = useSearchText(props, value)
   const [focused, setFocused] = useState(false)
   const [tokensWidth, setTokensWidth] = useState(0)
-  useEffect(() => onTyping?.(focused), [onTyping, focused])
+  useEffect(() => {
+    onTyping?.(focused)
+    return () => onTyping?.(false)
+  }, [onTyping, focused])
   useEffect(() => {
     // Android leaves the field focused when the keyboard is closed.
     const hidden = Keyboard.addListener('keyboardDidHide', () => input.current?.blur())
@@ -105,28 +109,6 @@ function Token({ title, onRemove }: SearchToken) {
         {title}
       </Text>
       <Text style={{ color: onLink, fontSize: 11 }}>✕</Text>
-    </Pressable>
-  )
-}
-
-function Cross({ label, size, onPress }: { label: string; size: number; onPress: () => void }) {
-  const { text, border } = useTheme()
-  return (
-    <Pressable
-      role="button"
-      aria-label={label}
-      onPress={onPress}
-      {...keepsFocus}
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: border,
-      }}
-    >
-      <Text style={{ color: text, fontSize: size * 0.42 }}>✕</Text>
     </Pressable>
   )
 }
