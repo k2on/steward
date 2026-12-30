@@ -9,3 +9,7 @@ export const isWide = (width: number) => width >= 768
  */
 export const detents = (room: number) => [80 / room, 0.45, 1]
 export const FIRST_DETENT = 1
+
+/** What the pane covers of the map at first. */
+export const covered = (width: number, height: number) =>
+  isWide(width) ? { left: PANE_WIDTH + 16, bottom: 0 } : { left: 0, bottom: height * 0.45 }

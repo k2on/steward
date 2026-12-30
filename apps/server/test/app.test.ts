@@ -7,7 +7,7 @@ import journal from '../migrations/meta/_journal.json'
 import { migrateDatabase } from '../src/db'
 import { publish } from '../src/db/publication'
 import * as tables from '../src/db/schema'
-import { member, organization } from '../src/db/schema'
+import { building, floor, member, organization, part, room, roomOutline, wall } from '../src/db/schema'
 import { addMember, type App, type Backend, type Person, signUp, startBackend, synced, until } from './harness'
 import { startIdentityProvider } from './identity-provider'
 
@@ -72,7 +72,9 @@ test('only what synced.ts lists reaches a device', async () => {
   const published = () => app.db.$client`SELECT tablename, attnames FROM pg_publication_tables
     WHERE pubname = 'steward_synced' ORDER BY 1`
   const before = await published()
-  expect(before.map(t => t.tablename)).toEqual(['member', 'organization', 'user'])
+  expect(before.map(t => t.tablename)).toEqual([
+    'building', 'floor', 'member', 'organization', 'part', 'room', 'room_outline', 'user', 'wall',
+  ])
   await publish(app.db)
   expect(await published()).toEqual(before)
 })
@@ -90,6 +92,31 @@ test("others' organizations can't be read", async () => {
     (await person.zero.run(queries.organizations(), { type: 'complete' })).map(o => o.id)
   expect(await ids(alice)).toContain(organizationId)
   expect(await ids(bob)).not.toContain(organizationId)
+})
+
+test('a building syncs to its organization alone', async () => {
+  const square: [number, number][] = [[0, 0], [4000, 0], [4000, 4000], [0, 4000]]
+  await app.db.insert(building).values({ id: 'b', organizationId: await homeOf(alice), name: 'Shed' })
+  await app.db.insert(floor).values({ id: 'f', buildingId: 'b', name: 'Ground', elevation: 0, height: 2500 })
+  await app.db.insert(wall).values({ id: 'w', floorId: 'f', x1: 0, y1: 0, x2: 4000, y2: 0, thickness: 200 })
+  await app.db.insert(room).values({ id: 'r', buildingId: 'b', name: 'Tools' })
+  await app.db.insert(roomOutline).values({ roomId: 'r', floorId: 'f', points: square })
+  await app.db.insert(part).values({
+    id: 'p', buildingId: 'b', name: 'Roof', elevation: 2500, height: 200, base: square,
+  })
+
+  const buildingsOf = (person: Person) => person.zero.run(queries.buildings(), { type: 'complete' })
+  const shed = await until('the building', async () => {
+    const [shed] = await buildingsOf(alice)
+    return shed?.parts.length ? shed : undefined
+  })
+  expect(shed).toMatchObject({
+    name: 'Shed',
+    floors: [{ name: 'Ground', walls: [{ x2: 4000 }], outlines: [{ roomId: 'r', points: square }] }],
+    rooms: [{ name: 'Tools' }],
+    parts: [{ name: 'Roof', base: square }],
+  })
+  expect(await buildingsOf(bob)).toEqual([])
 })
 
 test('an endpoint and its Zero mutation roll back together', async () => {

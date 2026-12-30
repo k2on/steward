@@ -3,17 +3,20 @@ import type { MenuProps } from './Menu'
 import { useTheme } from './theme'
 
 /** A modal dialog of the browser: it is on top, and a click beside it only closes it. */
-export function Menu({ label, items, children }: MenuProps) {
+export function Menu({ label, sections, children }: MenuProps) {
   const menu = useRef<HTMLDialogElement>(null)
   const theme = useTheme()
   const close = () => menu.current?.close()
 
-  /** Under the button, their right sides in line. */
+  /** Under the button, their sides in line that are nearest to the edge. */
   const open = (button: HTMLElement) => {
-    const { bottom, right } = button.getBoundingClientRect()
+    const { bottom, left, right } = button.getBoundingClientRect()
     const { style } = menu.current!
     style.top = `${bottom + 8}px`
-    style.right = `${document.documentElement.clientWidth - right}px`
+    const width = document.documentElement.clientWidth
+    const onLeft = left + right < width
+    style.left = onLeft ? `${left}px` : 'auto'
+    style.right = onLeft ? 'auto' : `${width - right}px`
     menu.current!.showModal()
   }
 
@@ -36,19 +39,25 @@ export function Menu({ label, items, children }: MenuProps) {
         style={{ ...dialog, background: theme.menu, color: theme.text as string }}
       >
         <div role="menu" style={{ padding: '6px 0' }}>
-          {items.map(({ title, danger, onPress }) => (
-            <button
-              key={title}
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                close()
-                onPress()
-              }}
-              style={{ ...plain, ...item, color: (danger ? theme.danger : theme.text) as string }}
-            >
-              {title}
-            </button>
+          {sections.map((items, s) => (
+            <div key={s} style={s ? { borderTop: `1px solid ${theme.border as string}` } : undefined}>
+              {items.map(({ title, danger, chosen, onPress }, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  role={chosen === undefined ? 'menuitem' : 'menuitemradio'}
+                  aria-checked={chosen}
+                  onClick={() => {
+                    close()
+                    onPress()
+                  }}
+                  style={{ ...plain, ...item, color: (danger ? theme.danger : theme.text) as string }}
+                >
+                  {title}
+                  {chosen && <span aria-hidden>✓</span>}
+                </button>
+              ))}
+            </div>
           ))}
         </div>
       </dialog>
@@ -63,9 +72,16 @@ const plain: CSSProperties = {
   background: 'none',
   cursor: 'pointer',
 }
-const item: CSSProperties = { width: '100%', padding: '12px 16px', font: '16px system-ui', textAlign: 'start' }
+const item: CSSProperties = {
+  display: 'flex',
+  justifyContent: 'space-between',
+  gap: 24,
+  width: '100%',
+  padding: '12px 16px',
+  font: '16px system-ui',
+  textAlign: 'start',
+}
 const dialog: CSSProperties = {
-  left: 'auto',
   bottom: 'auto',
   margin: 0,
   minWidth: 180,

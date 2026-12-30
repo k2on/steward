@@ -15,6 +15,19 @@ export const queries = defineQueries({
       member.related('user').orderBy('createdAt', 'asc'),
     ),
   ),
+
+  buildings: defineQuery(({ ctx }) =>
+    zql.building
+      .whereExists('organization', organization =>
+        organization.whereExists('members', member => member.where('userId', ctx.userId)),
+      )
+      .related('floors', floor =>
+        floor.related('walls').related('outlines').orderBy('elevation', 'asc'),
+      )
+      .related('parts')
+      .related('rooms', room => room.orderBy('name', 'asc'))
+      .orderBy('name', 'asc'),
+  ),
 })
 
 /** The queries behind Better Auth's own reads: see authSyncFetch. */

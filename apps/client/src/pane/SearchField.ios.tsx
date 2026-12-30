@@ -1,30 +1,41 @@
-import { Button, HStack, Host, Image, TextField, type TextFieldRef, useNativeState } from '@expo/ui/swift-ui'
 import {
+  Button,
+  HStack,
+  Host,
+  Image,
+  Text,
+  TextField,
+  type TextFieldRef,
+  useNativeState,
+} from '@expo/ui/swift-ui'
+import {
+  accessibilityLabel,
   autocorrectionDisabled,
+  background,
   buttonStyle,
   contentShape,
+  font,
   foregroundStyle,
   frame,
   glassEffect,
   labelStyle,
+  layoutPriority,
+  lineLimit,
   padding,
   shapes,
   submitLabel,
 } from '@expo/ui/swift-ui/modifiers'
 import { useRef, useState } from 'react'
 import { useTheme } from '../ui/theme'
+import { type SearchFieldProps, type SearchToken, useSearchText } from './search'
 
 /** Like in Apple Maps: one X empties it, the other ends the search. */
-export function SearchField() {
+export function SearchField(props: SearchFieldProps) {
   const { dark, faint } = useTheme()
   const input = useRef<TextFieldRef>(null)
   const value = useNativeState('')
-  const [text, setText] = useState('')
+  const { text, change, clear } = useSearchText(props, value)
   const [focused, setFocused] = useState(false)
-  const clear = () => {
-    value.value = ''
-    setText('')
-  }
   return (
     <Host
       colorScheme={dark ? 'dark' : 'light'}
@@ -41,11 +52,14 @@ export function SearchField() {
           ]}
         >
           <Image systemName="magnifyingglass" size={17} />
+          {props.tokens.map(token => (
+            <Token key={token.id} {...token} />
+          ))}
           <TextField
             ref={input}
             text={value}
             placeholder="Search"
-            onTextChange={setText}
+            onTextChange={change}
             onFocusChange={setFocused}
             modifiers={[submitLabel('search'), autocorrectionDisabled()]}
           />
@@ -80,5 +94,29 @@ export function SearchField() {
         )}
       </HStack>
     </Host>
+  )
+}
+
+/** Looks like a token of iOS's own search field. */
+function Token({ title, onRemove }: SearchToken) {
+  const { link, onLink } = useTheme()
+  return (
+    <Button
+      onPress={onRemove}
+      modifiers={[buttonStyle('plain'), layoutPriority(1), accessibilityLabel(`Remove ${title}`)]}
+    >
+      <HStack
+        spacing={5}
+        modifiers={[
+          padding({ horizontal: 10, vertical: 5 }),
+          foregroundStyle(onLink),
+          background(link, shapes.capsule()),
+          contentShape(shapes.capsule()),
+        ]}
+      >
+        <Text modifiers={[font({ size: 15, weight: 'medium' }), lineLimit(1)]}>{title}</Text>
+        <Image systemName="xmark" size={10} />
+      </HStack>
+    </Button>
   )
 }

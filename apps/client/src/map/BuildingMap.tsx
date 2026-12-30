@@ -1,15 +1,28 @@
 import { Canvas, type RootState } from '@react-three/fiber'
-import { useCallback, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { StyleSheet, View as Area } from 'react-native'
-import { BoxGeometry } from 'three'
 import { useTheme } from '../ui/theme'
+import { type Building, isSame, type Place } from './buildings'
+import { Floors } from './Floors'
 import { Gestures } from './Gestures'
-import { FIELD_OF_VIEW, START, type View } from './view'
+import { Ground } from './Ground'
+import { Marking } from './Marking'
+import { placeAt } from './placeAt'
+import { type Covered, FIELD_OF_VIEW, type Point, START, type View, viewOf } from './view'
 
-/** The building in 3D, to be moved around like a map. */
-export function BuildingMap() {
+type Props = {
+  building?: Building
+  place: Place
+  /** What is pointed at, here or in a list. */
+  hovered?: Place
+  onChoose: (place: Place) => void
+  onHover: (place?: Place) => void
+  covered: Covered
+}
+
+/** A building in 3D, to be moved around like a map. */
+export function BuildingMap({ building, place, hovered, onChoose, onHover, covered }: Props) {
   const colors = useTheme().map
-  const box = useMemo(() => new BoxGeometry(12, 5, 12), []) // until there is a real one
   const view = useRef(START)
   const state = useRef<RootState>(undefined)
   const move = useCallback((change: (view: View) => View) => {
@@ -17,41 +30,63 @@ export function BuildingMap() {
     if (state.current) show(state.current, view.current)
   }, [])
 
+  const at = (point: Point) =>
+    building && state.current && placeAt(building, place, state.current, point)
+
+  const shown = useRef<string>(undefined)
+  /** Once for each building, when there is something to show it on. */
+  const showAll = () => {
+    if (!building || !state.current || shown.current === building.id) return
+    shown.current = building.id
+    const { size } = state.current
+    move(() => viewOf(building, size, covered))
+  }
+  useEffect(showAll)
+
   return (
     <Area style={StyleSheet.absoluteFill}>
       <Canvas
         flat // colours as given
         frameloop="demand" // draws only when something moves
-        camera={{ fov: FIELD_OF_VIEW, near: 1, far: 500 }}
+        camera={{ fov: FIELD_OF_VIEW, near: 1, far: 2000 }}
         onCreated={created => {
           state.current = created
           show(created, view.current)
+          showAll()
         }}
       >
         <color attach="background" args={[colors.ground]} />
-        <fog attach="fog" args={[colors.ground, 90, 260]} />
+        <fog attach="fog" args={[colors.ground, 600, 1500]} />
         <hemisphereLight args={['#ffffff', colors.shade, 2.2]} />
         <directionalLight position={[20, 30, 8]} intensity={1.2} />
-        <gridHelper args={[200, 40, colors.axis, colors.grid]} />
-        <group position-y={2.5}>
-          <mesh geometry={box}>
-            {/* Set back a little, for the edges to be drawn in front of it. */}
-            <meshStandardMaterial color={colors.building} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} />
-          </mesh>
-          <lineSegments>
-            <edgesGeometry args={[box]} />
-            <lineBasicMaterial color={colors.edge} />
-          </lineSegments>
-        </group>
+        <Ground color={colors.grid} />
+        {building && (
+          <>
+            <Floors building={building} floorId={place.floorId} colors={colors} />
+            {place.roomId && (
+              // Out of the way of what is pointed at in the room.
+              <Marking {...{ building, place, colors }} strength={hovered?.part ? 0.2 : 1} />
+            )}
+            {hovered && !isSame(hovered, place) && (
+              <Marking {...{ building, colors }} place={hovered} strength={0.6} />
+            )}
+          </>
+        )}
       </Canvas>
-      <Gestures move={move} />
+      <Gestures
+        move={move}
+        onTap={point => {
+          const tapped = at(point)
+          if (tapped) onChoose(tapped)
+        }}
+        onHover={point => onHover(point && at(point))}
+      />
     </Area>
   )
 }
 
-function show({ camera, invalidate }: RootState, { x, z, distance, turn, tilt }: View) {
-  const flat = distance * Math.sin(tilt)
-  camera.position.set(x + flat * Math.sin(turn), distance * Math.cos(tilt), z + flat * Math.cos(turn))
+function show({ camera, invalidate }: RootState, { x, z, distance, tilt }: View) {
+  camera.position.set(x, distance * Math.cos(tilt), z + distance * Math.sin(tilt))
   camera.lookAt(x, 0, z)
   invalidate()
 }

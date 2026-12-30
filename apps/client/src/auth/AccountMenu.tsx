@@ -20,9 +20,11 @@ export function AccountMenu() {
   return (
     <Menu
       label="Account"
-      items={[
-        { title: 'Organization', onPress: () => router.push('/organization') },
-        { title: 'Sign out', danger: true, onPress: signOut },
+      sections={[
+        [
+          { title: 'Organization', onPress: () => router.push('/organization') },
+          { title: 'Sign out', danger: true, onPress: signOut },
+        ],
       ]}
     >
       <Avatar name={me?.name} image={me?.image} />

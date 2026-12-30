@@ -22,6 +22,20 @@
       "when": 1798493344276,
       "tag": "0002_no_invitations",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798573922767,
+      "tag": "0003_buildings",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798575209326,
+      "tag": "0004_parts",
+      "breakpoints": true
     }
   ]
 }

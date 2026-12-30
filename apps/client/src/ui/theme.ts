@@ -20,10 +20,12 @@ const light = {
   paneOnBlur: '#ffffffb3',
   map: {
     ground: '#e6eae0',
-    axis: '#c3cabb',
     grid: '#d3d9cc',
     building: '#fbf6ea',
+    room: '#f4eddc',
     edge: '#8b8676',
+    /** What is chosen, or pointed at. */
+    chosen: '#1a7fe8',
     shade: '#c9c4b4',
   },
 }
@@ -43,10 +45,11 @@ const dark: typeof light = {
   paneOnBlur: '#38383acc',
   map: {
     ground: '#1d211f',
-    axis: '#3c443f',
     grid: '#2b312d',
     building: '#6b6a66',
+    room: '#3b3c39',
     edge: '#b3aea0',
+    chosen: '#4a9dff',
     shade: '#4a4a4a',
   },
 }

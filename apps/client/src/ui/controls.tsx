@@ -16,7 +16,13 @@ export function Button({ title, onPress }: { title: string; onPress: () => void 
   )
 }
 
-export function Field({ radius = 8, ...props }: TextInputProps & { radius?: number }) {
+type FieldProps = TextInputProps & {
+  radius?: number
+  /** Room for something before the text. */
+  indent?: number
+}
+
+export function Field({ radius = 8, indent = 0, ...props }: FieldProps) {
   const { dark, text, faint, border, background } = useTheme()
   return (
     <Host
@@ -31,7 +37,8 @@ export function Field({ radius = 8, ...props }: TextInputProps & { radius?: numb
         // iOS colours it by itself; the others have a string here.
         textStyle={{ fontSize: 16, ...(Platform.OS !== 'ios' && { color: text as string }) }}
         style={{
-          paddingHorizontal: 12,
+          paddingLeft: 12 + indent,
+          paddingRight: 12,
           borderWidth: 1,
           borderColor: border,
           borderRadius: radius,

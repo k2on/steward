@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react'
 import { Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native'
 import { ScreenStack, ScreenStackItem } from 'react-native-screens'
 import { detents, FIRST_DETENT, isWide, PANE_WIDTH } from './layout'
+import type { SearchToken } from './search'
 import { SearchField } from './SearchField'
 import { Sheet } from './Sheet'
 import { type Theme, useTheme } from '../ui/theme'
@@ -10,8 +11,14 @@ import { useInsets } from '../ui/useInsets'
 
 type Props = {
   map: ReactNode
-  /** Floats over the map, at the top right. */
-  corner: ReactNode
+  /** Float over the map, at the top left (beside the pane) and right. */
+  left: ReactNode
+  right: ReactNode
+  /** What the search is limited to. */
+  tokens: SearchToken[]
+  onSearch: (text: string) => void
+  /** In the pane, under the search. */
+  children: ReactNode
 }
 
 const hidden = { hidden: true }
@@ -29,21 +36,21 @@ const surfaceIn = (theme: Theme): ViewStyle | undefined =>
       : { backgroundColor: theme.pane, elevation: 8 }
 
 /** A map filling the screen; over it a pane: a sheet, or on the left if there is room. */
-export function MapWithPane({ map, corner }: Props) {
+export function MapWithPane({ map, left, right, tokens, onSearch, children }: Props) {
   const { width, height } = useWindowDimensions()
   const wide = isWide(width)
   const insets = useInsets()
   const [typing, setTyping] = useState(false)
   const surface = surfaceIn(useTheme())
 
+  const top = Math.max(insets.top + 8, 16)
   const below = (
     <>
       {map}
-      <View
-        style={[styles.corner, { top: Math.max(insets.top + 8, 16), right: insets.right + 16 }]}
-      >
-        {corner}
+      <View style={[styles.corner, { top, left: insets.left + 16 + (wide ? PANE_WIDTH + 16 : 0) }]}>
+        {left}
       </View>
+      <View style={[styles.corner, { top, right: insets.right + 16 }]}>{right}</View>
     </>
   )
   return (
@@ -74,7 +81,8 @@ export function MapWithPane({ map, corner }: Props) {
               contentStyle={surface && { backgroundColor: surface.backgroundColor }}
             >
               <View style={styles.sheet}>
-                <SearchField />
+                <SearchField tokens={tokens} onChangeText={onSearch} />
+                {children}
               </View>
             </ScreenStackItem>
           )}
@@ -84,7 +92,8 @@ export function MapWithPane({ map, corner }: Props) {
           {below}
           {!wide && (
             <Sheet surface={surface} full={typing}>
-              <SearchField onTyping={setTyping} />
+              <SearchField tokens={tokens} onChangeText={onSearch} onTyping={setTyping} />
+              {children}
             </Sheet>
           )}
         </>
@@ -97,7 +106,8 @@ export function MapWithPane({ map, corner }: Props) {
             { left: insets.left + 16, top: insets.top + 16, bottom: insets.bottom + 16 },
           ]}
         >
-          <SearchField />
+          <SearchField tokens={tokens} onChangeText={onSearch} />
+          {children}
         </GlassView>
       )}
     </View>
