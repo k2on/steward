@@ -1,16 +1,20 @@
-import { defineMutator } from '@rocicorp/zero'
+import { defineMutator, type Transaction } from '@rocicorp/zero'
 import { z } from 'zod'
 import { myBuildings, myItems } from './queries'
-import { zql } from './schema'
+import { type Context, zql } from './schema'
 
 const id = z.string().min(1).max(100)
 const line = z.string().trim().max(200)
 
-const place = z.object({ buildingId: id, floorId: id, roomId: id, wallId: id.nullable() })
+const place = z.union([
+  z.strictObject({ buildingId: id, partId: id }),
+  z.strictObject({ buildingId: id, floorId: id, roomId: id, wallId: id.nullable() }),
+])
 export type ItemPlace = z.infer<typeof place>
 
 /** The same for everyone, so that two who write the first record of an item at once make one item. */
-export const itemIdOf = ({ floorId, roomId, wallId }: ItemPlace) => `${roomId} ${wallId ?? floorId}`
+export const itemIdOf = (place: ItemPlace) =>
+  'partId' in place ? place.partId : `${place.roomId} ${place.wallId ?? place.floorId}`
 
 /** As much of a date as is known: 2024, 2024-03 or 2024-03-15. */
 export const partialDate = z
@@ -34,19 +38,40 @@ const save = z.object({
 })
 export type RecordInput = z.infer<typeof save>
 
+/** Whether a place is in a building that one may see. */
+async function isThere(tx: Transaction, place: ItemPlace, ctx: Context) {
+  const { buildingId } = place
+  const found = await Promise.all([
+    tx.run(myBuildings(ctx).where('id', buildingId).one()),
+    ...('partId' in place
+      ? [tx.run(zql.part.where('id', place.partId).where('buildingId', buildingId).one())]
+      : [
+          tx.run(zql.floor.where('id', place.floorId).where('buildingId', buildingId).one()),
+          tx.run(zql.room.where('id', place.roomId).where('buildingId', buildingId).one()),
+          place.wallId === null ||
+            tx.run(zql.wall.where('id', place.wallId).where('floorId', place.floorId).one()),
+        ]),
+  ])
+  return found.every(Boolean)
+}
+
+export const itemMutators = {
+  /** How many years an item is expected to last, or null for not known. */
+  setLife: defineMutator(
+    z.object({ place, lifeYears: z.number().int().min(1).max(200).nullable() }),
+    async ({ tx, args: { place, lifeYears }, ctx }) => {
+      if (!(await isThere(tx, place, ctx))) throw new Error('This place no longer exists')
+      await tx.mutate.item.upsert({ id: itemIdOf(place), ...place, lifeYears })
+    },
+  ),
+}
+
 // Whether one may is checked with what one may read: on the device for a quick answer, and on
 // the server for the real one.
 export const recordMutators = {
   /** Adds a record, or changes it. */
   save: defineMutator(save, async ({ tx, args: { id, place, ...record }, ctx }) => {
-    const { buildingId, floorId, roomId, wallId } = place
-    const [building, floor, room, wall] = await Promise.all([
-      tx.run(myBuildings(ctx).where('id', buildingId).one()),
-      tx.run(zql.floor.where('id', floorId).where('buildingId', buildingId).one()),
-      tx.run(zql.room.where('id', roomId).where('buildingId', buildingId).one()),
-      wallId ? tx.run(zql.wall.where('id', wallId).where('floorId', floorId).one()) : true,
-    ])
-    if (!building || !floor || !room || !wall) throw new Error('This place no longer exists')
+    if (!(await isThere(tx, place, ctx))) throw new Error('This place no longer exists')
 
     const itemId = itemIdOf(place)
     const before = await tx.run(zql.record.where('id', id).one())

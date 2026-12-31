@@ -65,10 +65,10 @@ function WallBox({ wall, floor, colors }: { wall: Wall; floor: Floor; colors: Co
 
 type PartProps = Building['parts'][number] & { colors: Colors }
 
-function Part({ elevation, height, base, top, colors }: PartProps) {
+function Part({ id, elevation, height, base, top, colors }: PartProps) {
   const solid = useMemo(() => solidOf(base, top ?? base, height), [base, top, height])
   return (
-    <group position-y={metres(elevation)}>
+    <group position-y={metres(elevation)} userData={{ partId: id }}>
       <Solid geometry={solid} colors={colors} />
     </group>
   )

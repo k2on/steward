@@ -3,13 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun --watch src/index.ts",
+    "dev": "bun --watch --env-file=../../.env src/index.ts",
     "generate": "bun scripts/generate.ts",
     "db:generate": "bun run generate && drizzle-kit generate",
     "test": "bun test --timeout 30000",
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@better-auth/core": "1.7.32",
     "@better-auth/drizzle-adapter": "1.7.32",
     "@better-auth/expo": "1.7.32",
@@ -18,7 +19,8 @@
     "@steward/zero": "workspace:*",
     "better-auth": "catalog:",
     "drizzle-orm": "^0.45.4",
-    "postgres": "^3.4.5"
+    "postgres": "^3.4.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bun": "catalog:",

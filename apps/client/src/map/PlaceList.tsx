@@ -7,11 +7,13 @@ import {
   isIn,
   isSame,
   lengthOf,
+  OUTSIDE,
   partName,
   type Place,
   roomsOn,
   showMetres,
   SURFACE,
+  thingsOf,
   wallsOf,
 } from './buildings'
 
@@ -25,13 +27,18 @@ type Props = {
   search: string
   /** What to say of a part of a room, if there is something. */
   aboutPart: (place: Place) => string | undefined
+  /** For a search that isn't of names. */
+  onSubmit: (text: string) => void
   onChoose: (place: Place) => void
   onHover: (place?: Place) => void
 }
 
 type Row = { place: Place; name: string; about?: string }
 
-/** The floors, the highest first, with their rooms for a search; or the rooms of one, or the parts of a room. */
+/**
+ * The outside and the floors, the highest first, with what is in them for a search; or what is in
+ * one of them, or the parts of a room.
+ */
 function rowsOf(
   building: Building,
   { floorId, roomId }: Place,
@@ -49,30 +56,54 @@ function rowsOf(
   const roomsIn = (floor: Building['floors'][number], about?: string) =>
     roomsOn(building, floor).map(({ id, name }) => ({ place: { floorId: floor.id, roomId: id }, name, about }))
   if (floor) return roomsIn(floor)
+  const things = thingsOf(building).map(({ id, name }) => {
+    const place = { floorId: OUTSIDE, part: id }
+    return { place, name, about: aboutPart(place) }
+  })
+  if (floorId === OUTSIDE) return things
   const floors = building.floors.toReversed()
   return [
+    ...(things.length ? [{ place: { floorId: OUTSIDE }, name: 'Outside', about: count(things, 'part') }] : []),
     ...floors.map(({ id, name, outlines }) => ({
       place: { floorId: id },
       name,
       about: count(outlines, 'room'),
     })),
-    ...(searching ? floors.flatMap(floor => roomsIn(floor, floor.name)) : []),
+    ...(searching ? [...floors.flatMap(floor => roomsIn(floor, floor.name)), ...things.map(thing => ({ ...thing, about: 'Outside' }))] : []),
   ]
 }
 
-/** What there is to choose. */
-export function PlaceList({ building, place: chosen, hovered, search, aboutPart, onChoose, onHover }: Props) {
-  const { text, faint, border, selected } = useTheme()
+/** What there is to choose, with all the words that were typed in its name. */
+export function rowsFor({ building, place, search, aboutPart }: Pick<Props, 'building' | 'place' | 'search' | 'aboutPart'>) {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean)
-  const rows = rowsOf(building, chosen, words.length > 0, aboutPart).filter(({ name }) =>
+  return rowsOf(building, place, words.length > 0, aboutPart).filter(({ name }) =>
     words.every(word => name.toLowerCase().includes(word)),
   )
+}
+
+export function PlaceList(props: Props) {
+  const { place: chosen, hovered, search, onSubmit, onChoose, onHover } = props
+  const { text, faint, border, link, selected } = useTheme()
+  const rows = rowsFor(props)
   // What is pointed at on the map may not be here itself, but what it is in.
   const lit =
     hovered &&
     (rows.find(row => isSame(row.place, hovered)) ?? rows.find(row => isIn(hovered, row.place)))
 
-  if (!rows.length) return <Text style={[styles.none, { color: faint }]}>No results</Text>
+  if (!rows.length)
+    return (
+      <View style={styles.none}>
+        <Text style={{ color: faint, fontSize: 15 }}>Nothing has that name.</Text>
+        <Text
+          role="button"
+          onPress={() => onSubmit(search.trim())}
+          {...keepsFocus}
+          style={{ color: link, fontSize: 16, padding: 8, textAlign: 'center' }}
+        >
+          Search for “{search.trim()}”
+        </Text>
+      </View>
+    )
   return (
     <View role="list" style={styles.list}>
       {rows.map((row, i) => (
@@ -104,7 +135,7 @@ export function PlaceList({ building, place: chosen, hovered, search, aboutPart,
 
 const styles = StyleSheet.create({
   list: { marginTop: 8 },
-  none: { marginTop: 24, fontSize: 15, textAlign: 'center' },
+  none: { marginTop: 24, gap: 4, alignItems: 'center' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

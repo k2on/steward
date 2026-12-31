@@ -21,10 +21,18 @@ type FieldProps = TextInputProps & {
   radius?: number
   /** Room for something before the text. */
   indent?: number
+  /** And after it. */
+  indentEnd?: number
 }
 
-export function Field({ radius = 8, indent = 0, ...props }: FieldProps) {
+/** In every browser: as high as the same text would be, which is under it, unseen. */
+const fills = { position: 'absolute', inset: 0, height: '100%', paddingVertical: 11, resize: 'none' } as object
+const LINE = 20
+const MOST_LINES = 8
+
+export function Field({ radius = 8, indent = 0, indentEnd = 0, ...props }: FieldProps) {
   const { dark, text, faint, border, background } = useTheme()
+  const grows = Platform.OS === 'web' && props.multiline
   return (
     <Host
       colorScheme={dark ? 'dark' : 'light'}
@@ -32,14 +40,37 @@ export function Field({ radius = 8, indent = 0, ...props }: FieldProps) {
       matchContents={{ vertical: true }}
       style={{ width: '100%', marginVertical: 8 }}
     >
+      {grows && (
+        <NativeText
+          aria-hidden
+          style={{
+            visibility: 'hidden',
+            minHeight: 44,
+            maxHeight: MOST_LINES * LINE + 24,
+            paddingVertical: 11,
+            paddingLeft: 12 + indent,
+            paddingRight: 12 + indentEnd,
+            borderWidth: 1,
+            fontSize: 16,
+            lineHeight: LINE,
+          } as object}
+        >
+          {/* Something, for the last line to count. */}
+          {`${props.value?.value ?? ''}\u200b`}
+        </NativeText>
+      )}
       <TextInput
         placeholderTextColor={faint}
         cursorColor={text}
         // iOS colours it by itself; the others have a string here.
-        textStyle={{ fontSize: 16, ...(Platform.OS !== 'ios' && { color: text as string }) }}
+        textStyle={{
+          fontSize: 16,
+          ...(Platform.OS !== 'ios' && { color: text as string }),
+          ...(grows && { lineHeight: LINE }),
+        }}
         style={{
           paddingLeft: 12 + indent,
-          paddingRight: 12,
+          paddingRight: 12 + indentEnd,
           borderWidth: 1,
           borderColor: border,
           borderRadius: radius,
@@ -48,6 +79,7 @@ export function Field({ radius = 8, indent = 0, ...props }: FieldProps) {
           ...(android
             ? { paddingVertical: 12, backgroundColor: background }
             : { height: 44, backgroundColor: 'transparent' }),
+          ...(grows && fills),
         }}
         {...props}
       />

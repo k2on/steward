@@ -11,7 +11,7 @@ import { type SearchFieldProps, type SearchToken, useSearchText } from './search
 export function SearchField(props: SearchFieldProps) {
   const { tokens, onTyping } = props
   const input = useRef<TextInputRef>(null)
-  const value = useNativeState('')
+  const value = useNativeState(props.text)
   const { text, change, clear } = useSearchText(props, value)
   const [focused, setFocused] = useState(false)
   const [tokensWidth, setTokensWidth] = useState(0)
@@ -34,6 +34,8 @@ export function SearchField(props: SearchFieldProps) {
           autoCapitalize="none"
           returnKeyType="search"
           radius={22}
+          multiline
+          indentEnd={text ? 28 : 0}
           indent={tokens.length ? tokensWidth : 0}
           onChangeText={change}
           onFocus={() => setFocused(true)}
@@ -51,7 +53,7 @@ export function SearchField(props: SearchFieldProps) {
         {tokens.length > 0 && (
           <View
             onLayout={e => setTokensWidth(e.nativeEvent.layout.width)}
-            style={{ position: 'absolute', left: 8, maxWidth: '60%', flexDirection: 'row', gap: 4 }}
+            style={{ position: 'absolute', left: 8, top: 16, maxWidth: '60%', flexDirection: 'row', gap: 4 }}
           >
             {tokens.map(token => (
               <Token key={token.id} {...token} />

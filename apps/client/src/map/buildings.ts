@@ -17,12 +17,14 @@ export type Wall = Floor['walls'][number]
 
 /** What is chosen of a building: nothing, a floor, a room on it, or a part of that room. */
 export type Place = {
-  floorId?: string
+  /** Or the outside, which is like a floor without rooms. */
+  floorId?: typeof OUTSIDE | (string & {})
   roomId?: string
-  /** Of the room: what one walks on, or the id of a wall. */
+  /** Of the room: what one walks on, or the id of a wall. Of the outside: the id of a thing. */
   part?: typeof SURFACE | (string & {})
 }
 export const SURFACE = 'surface'
+export const OUTSIDE = 'outside'
 
 /** Whether a place is another one, or lies in it. */
 export const isIn = (place: Place, other: Place) =>
@@ -65,4 +67,37 @@ export function partName(floor: Floor, { roomId, part }: Place) {
   if (part === SURFACE) return 'Floor'
   const index = roomId ? wallsOf(floor, roomId).findIndex(({ id }) => id === part) : -1
   return index < 0 ? undefined : `Wall ${index + 1}`
+}
+
+type Part = Building['parts'][number]
+/** What is one thing on the outside, though it may be drawn as several parts: a roof, or a porch. */
+export type Thing = { id: string; name: string; /** Its name without a number. */ kind: string; parts: Part[] }
+
+/** Parts are of one thing if they have the same name and stand in, on or under each other. */
+export function thingsOf({ parts }: Building): Thing[] {
+  const things: Part[][] = []
+  for (const part of parts.toSorted((a, b) => (a.id < b.id ? -1 : 1))) {
+    const same = things.filter(thing => thing.some(other => other.name === part.name && overlaps(other, part)))
+    for (const thing of same) things.splice(things.indexOf(thing), 1)
+    things.push([...same.flat(), part])
+  }
+  const sorted = things
+    .map(parts => ({ id: parts.map(({ id }) => id).sort()[0]!, name: parts[0]!.name, parts, at: extentOf(parts[0]!) }))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.at.top - b.at.top || a.at.left - b.at.left)
+  // Those with the same name are numbered.
+  return sorted.map(({ id, name, parts }) => {
+    const alike = sorted.filter(other => other.name === name)
+    const number = alike.findIndex(other => other.id === id) + 1
+    return { id, kind: name, name: alike.length > 1 ? `${name} ${number}` : name, parts }
+  })
+}
+
+function extentOf({ base }: Part) {
+  const [xs, ys] = [base.map(([x]) => x), base.map(([, y]) => y)]
+  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) }
+}
+
+function overlaps(one: Part, other: Part) {
+  const [a, b] = [extentOf(one), extentOf(other)]
+  return a.left <= b.right && b.left <= a.right && a.top <= b.bottom && b.top <= a.bottom
 }

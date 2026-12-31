@@ -10,6 +10,7 @@ import { organizationClient } from 'better-auth/client/plugins'
 import { createApp } from '../src/app'
 import type { AuthConfig } from '../src/auth'
 import { connect, migrateDatabase } from '../src/db'
+import type { Understand } from '../src/search'
 import { PUBLICATION, publish } from '../src/db/publication'
 
 // A real Postgres and zero-cache, with the rights they have in production:
@@ -67,7 +68,7 @@ export async function startBackend() {
     return db
   }
 
-  const start = async (name: string, config: Partial<AuthConfig> = {}) => {
+  const start = async (name: string, config: Partial<AuthConfig & { understand: Understand }> = {}) => {
     const db = await database(name)
     await migrateDatabase(db, `${import.meta.dir}/../migrations`)
     await publish(db)

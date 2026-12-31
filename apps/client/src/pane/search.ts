@@ -10,16 +10,26 @@ export type SearchToken = { id: string; title: string; onRemove: () => void }
 export type SearchFieldProps = {
   /** A new one takes the place of the text. */
   tokens: SearchToken[]
+  /** What it starts with, for when it was gone for a while. */
+  text: string
   onChangeText: (text: string) => void
+  /** On enter: the field has as many lines as it needs, but no line breaks. */
+  onSubmit: (text: string) => void
   onTyping?: (typing: boolean) => void
 }
 
 /** The text of a search field, along with the `native` state that its input holds. */
-export function useSearchText({ tokens, onChangeText }: SearchFieldProps, native: { value: string }) {
-  const [text, setText] = useState('')
-  const change = (text: string) => {
-    setText(text)
-    onChangeText(text)
+export function useSearchText({ tokens, text: first, onChangeText, onSubmit }: SearchFieldProps, native: { value: string }) {
+  const [text, setText] = useState(first)
+  const change = (typed: string) => {
+    const entered = typed.includes('\n')
+    const next = entered ? typed.replace(/\s*\n\s*/g, ' ').trim() : typed
+    if (next !== typed) native.value = next
+    if (next !== text) {
+      setText(next)
+      onChangeText(next)
+    }
+    if (entered && next) onSubmit(next)
   }
   const clear = () => {
     native.value = ''
@@ -29,8 +39,10 @@ export function useSearchText({ tokens, onChangeText }: SearchFieldProps, native
   const latest = useRef(clear)
   latest.current = clear
   const newest = tokens.at(-1)?.id
+  const before = useRef(newest)
   useEffect(() => {
-    if (newest) latest.current()
+    if (newest && newest !== before.current) latest.current()
+    before.current = newest
   }, [newest])
 
   return { text, change, clear }

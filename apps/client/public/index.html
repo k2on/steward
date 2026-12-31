@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <!-- Dark from the first moment, before any script: the backgrounds are those of src/ui/theme.ts. -->
+    <meta name="color-scheme" content="light dark" />
+    <title>%WEB_TITLE%</title>
+    <style>
+      html,
+      body {
+        height: 100%;
+        background: #f9fafb;
+      }
+      @media (prefers-color-scheme: dark) {
+        html,
+        body {
+          background: #111418;
+        }
+      }
+      /* What scrolls does so inside the app. */
+      body {
+        overflow: hidden;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

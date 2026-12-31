@@ -42,8 +42,8 @@ let
       outputHashAlgo = "sha256";
       outputHash = hash;
     };
-  buildDeps = deps "build" "sha256-XTgrLIvQYEtMbeFbNU1nEQ+CPgXyK8SbXZChc7QAx+g=" "";
-  runtimeDeps = deps "runtime" "sha256-mB8DGbW6FiGey2PaRrMqH8MLeY/8iO2Wc0pQDpvQthQ=" "--production --filter @steward/server";
+  buildDeps = deps "build" "sha256-ro2yflJKEzivK+0I8sBvmz9sY3XLwbPUB+q/zpZbSWY=" "";
+  runtimeDeps = deps "runtime" "sha256-CnXe2E2gF8DHC9x3CuWcTlCmbdwQ/Zva17fGEqbGwpA=" "--production --filter @steward/server";
 in
 stdenvNoCC.mkDerivation {
   pname = "steward";

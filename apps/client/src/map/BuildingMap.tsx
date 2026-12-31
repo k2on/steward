@@ -15,13 +15,15 @@ type Props = {
   place: Place
   /** What is pointed at, here or in a list. */
   hovered?: Place
+  /** What was searched for. */
+  found?: { place: Place; overdue: boolean }[]
   onChoose: (place: Place) => void
   onHover: (place?: Place) => void
   covered: Covered
 }
 
 /** A building in 3D, to be moved around like a map. */
-export function BuildingMap({ building, place, hovered, onChoose, onHover, covered }: Props) {
+export function BuildingMap({ building, place, hovered, found = [], onChoose, onHover, covered }: Props) {
   const colors = useTheme().map
   const view = useRef(START)
   const state = useRef<RootState>(undefined)
@@ -63,12 +65,20 @@ export function BuildingMap({ building, place, hovered, onChoose, onHover, cover
         {building && (
           <>
             <Floors building={building} floorId={place.floorId} colors={colors} />
-            {place.roomId && (
+            {found.map(({ place, overdue }) => (
+              <Marking
+                key={Object.values(place).join()}
+                {...{ building, place }}
+                color={overdue ? colors.overdue : colors.chosen}
+                strength={hovered?.part ? 0.5 : 1}
+              />
+            ))}
+            {(place.roomId || place.part) && (
               // Out of the way of what is pointed at in the room.
-              <Marking {...{ building, place, colors }} strength={hovered?.part ? 0.2 : 1} />
+              <Marking {...{ building, place }} color={colors.chosen} strength={hovered?.part ? 0.2 : 1} />
             )}
             {hovered && !isSame(hovered, place) && (
-              <Marking {...{ building, colors }} place={hovered} strength={0.6} />
+              <Marking building={building} color={colors.chosen} place={hovered} strength={0.6} />
             )}
           </>
         )}

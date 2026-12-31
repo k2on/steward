@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { endpointsOf } from '@steward/auth-sync/server'
-import { authApi, mutators, queries, type RecordInput } from '@steward/zero'
+import { authApi, filterFor, mutators, queries, type RecordInput } from '@steward/zero'
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api'
 import { eq } from 'drizzle-orm'
 import journal from '../migrations/meta/_journal.json'
 import { migrateDatabase } from '../src/db'
 import { publish } from '../src/db/publication'
 import * as tables from '../src/db/schema'
-import { building, floor, member, organization, part, record, room, roomOutline, wall } from '../src/db/schema'
+import { building, floor, item, member, organization, part, record, room, roomOutline, wall } from '../src/db/schema'
 import { addMember, type App, type Backend, type Person, signUp, startBackend, synced, until } from './harness'
 import { startIdentityProvider } from './identity-provider'
 
@@ -23,6 +23,9 @@ beforeAll(async () => {
   backend = await startBackend()
   app = await backend.start('steward', {
     oidc: { issuer: provider.issuer, clientId: 'steward', clientSecret: 'secret' },
+    understand: async ({ kinds, places }) => ({
+      kinds, places, work: null, dueBy: null, lastBefore: null, lastSince: null, missing: null, sort: 'name',
+    }),
   })
   cacheURL = (await backend.startZero(app)).cacheURL
   alice = await signUp(app, 'alice', cacheURL)
@@ -152,8 +155,39 @@ test('records are kept by the organization of the building alone', async () => {
   expect(await save(alice, { ...painted, place: { ...place, wallId: null } })).toBe('error')
   expect(await save(alice, { ...painted, id: 'four', place: { ...place, wallId: 'none' } })).toBe('error')
 
+  // The outside has a history too.
+  const roof = { ...painted, id: 'roof', type: 'replaced', place: { buildingId: 'b', partId: 'p' } }
+  expect(await save(alice, roof)).toBe('success')
+  expect(await save(bob, { ...roof, id: 'five' })).toBe('error')
+  expect(await save(alice, { ...roof, id: 'five', place: { buildingId: 'b', partId: 'none' } })).toBe('error')
+
   await alice.zero.mutate(mutators.record.remove({ id: 'one' })).server
-  expect(await app.db.select().from(record)).toHaveLength(1)
+  expect((await app.db.select().from(record)).map(r => r.id).sort()).toEqual(['roof', 'two'])
+})
+
+test('how long things last is up to the organization of the building', async () => {
+  const set = async (person: Person, partId: string, lifeYears: number) =>
+    (await person.zero.mutate(mutators.item.setLife({ place: { buildingId: 'b', partId }, lifeYears })).server).type
+  expect(await set(alice, 'p', 20)).toBe('success')
+  expect(await set(bob, 'p', 1)).toBe('error')
+  expect(await set(alice, 'none', 20)).toBe('error')
+  expect(await set(alice, 'p', 0)).toBe('error')
+  expect(await app.db.select().from(item).where(eq(item.id, 'p'))).toMatchObject([{ lifeYears: 20 }])
+})
+
+test('searches in own words are for people who are signed in', async () => {
+  const asked = { text: 'old roofs', today: '2026-01-31', kinds: ['Roof'], places: [] }
+  const ask = (body: unknown, cookie = '') =>
+    app.web(new Request(`${app.baseURL}/api/search`, { method: 'POST', headers: { cookie }, body: JSON.stringify(body) }))
+  expect((await ask(asked)).status).toBe(401)
+  expect((await ask({ ...asked, text: '' }, alice.cookies())).status).toBe(400)
+  expect(await (await ask(asked, alice.cookies())).json()).toMatchObject({ kinds: ['Roof'] })
+
+  // Only the names there are can come back.
+  const { success } = filterFor(asked).safeParse({
+    kinds: ['Boiler'], places: [], work: null, dueBy: null, lastBefore: null, lastSince: null, missing: null, sort: 'due',
+  })
+  expect(success).toBe(false)
 })
 
 test('an endpoint and its Zero mutation roll back together', async () => {

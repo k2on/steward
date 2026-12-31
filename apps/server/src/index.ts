@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { createApp } from './app'
 import { connect, migrateDatabase } from './db'
 import { publish } from './db/publication'
+import { understandWith } from './search'
 
 const env = (name: string) => {
   const value = process.env[name]
@@ -23,10 +24,16 @@ if (OIDC_ISSUER) {
   if (!ok) throw new Error(`${OIDC_ISSUER} answered ${status}`)
 }
 
+// Without it, there is no searching in one's own words.
+const { CLAUDE_API_TOKEN, CLAUDE_API_TOKEN_FILE } = process.env
+const claudeKey =
+  CLAUDE_API_TOKEN ?? (CLAUDE_API_TOKEN_FILE && readFileSync(CLAUDE_API_TOKEN_FILE, 'utf8').trim())
+
 const { api, web } = createApp(db, {
   baseURL: env('BASE_URL'),
   secret: process.env.AUTH_SECRET ?? readFileSync(env('AUTH_SECRET_FILE'), 'utf8').trim(),
   webDir: WEB_DIR,
+  understand: claudeKey ? understandWith(claudeKey) : undefined,
   passwords: dev,
   trustedOrigins: dev ? ['http://*:8081', 'exp://**'] : [],
   oidc: OIDC_ISSUER

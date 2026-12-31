@@ -1,7 +1,7 @@
 import type { QueryResultType } from '@rocicorp/zero'
 import { useQuery } from '@rocicorp/zero/react'
-import { type ItemPlace, itemIdOf, partialDate, queries } from '@steward/zero'
-import { type Place, SURFACE } from '../map/buildings'
+import { type ItemPlace, partialDate, queries } from '@steward/zero'
+import { OUTSIDE, type Place, SURFACE } from '../map/buildings'
 
 export type Item = QueryResultType<ReturnType<typeof queries.items>>[number]
 export type HistoryRecord = Item['records'][number]
@@ -12,14 +12,12 @@ export function useItems(buildingId?: string) {
   return items ?? []
 }
 
-/** The place of an item, if it is one: a wall, or what one walks on in a room. */
+/** The place of an item, if it is one: a thing outside, a wall, or what one walks on in a room. */
 export function itemPlace(buildingId: string, { floorId, roomId, part }: Place): ItemPlace | undefined {
+  if (floorId === OUTSIDE) return part ? { buildingId, partId: part } : undefined
   if (!floorId || !roomId || !part) return undefined
   return { buildingId, floorId, roomId, wallId: part === SURFACE ? null : part }
 }
-
-export const historyOf = (items: readonly Item[], place: ItemPlace) =>
-  items.find(({ id }) => id === itemIdOf(place))?.records ?? []
 
 /** As exact as the date is: 2024, Mar 2024 or Mar 15, 2024. */
 export function showDate(date: string) {

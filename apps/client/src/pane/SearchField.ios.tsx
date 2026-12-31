@@ -33,22 +33,27 @@ import { type SearchFieldProps, type SearchToken, useSearchText } from './search
 export function SearchField(props: SearchFieldProps) {
   const { dark, faint } = useTheme()
   const input = useRef<TextFieldRef>(null)
-  const value = useNativeState('')
+  const value = useNativeState(props.text)
   const { text, change, clear } = useSearchText(props, value)
   const [focused, setFocused] = useState(false)
   return (
     <Host
       colorScheme={dark ? 'dark' : 'light'}
       ignoreSafeArea="all"
-      style={{ width: '100%', height: 44 }}
+      matchContents={{ vertical: true }}
+      style={{ width: '100%' }}
     >
       <HStack spacing={8}>
         <HStack
           spacing={8}
           modifiers={[
-            padding({ horizontal: 14 }),
-            frame({ height: 44 }),
-            glassEffect({ glass: { variant: 'regular', interactive: true }, shape: 'capsule' }),
+            padding({ horizontal: 14, vertical: 11 }),
+            frame({ minHeight: 44 }),
+            glassEffect({
+              glass: { variant: 'regular', interactive: true },
+              shape: 'roundedRectangle',
+              cornerRadius: 22,
+            }),
           ]}
         >
           <Image systemName="magnifyingglass" size={17} />
@@ -59,9 +64,10 @@ export function SearchField(props: SearchFieldProps) {
             ref={input}
             text={value}
             placeholder="Search"
+            axis="vertical"
             onTextChange={change}
             onFocusChange={setFocused}
-            modifiers={[submitLabel('search'), autocorrectionDisabled()]}
+            modifiers={[lineLimit(8), submitLabel('search'), autocorrectionDisabled()]}
           />
           {text !== '' && (
             <Button

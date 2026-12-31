@@ -1,39 +1,31 @@
-import type { ItemPlace } from '@steward/zero'
 import { router } from 'expo-router'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { PaneScroll } from '../pane/PaneScroll'
 import { Cross } from '../ui/Cross'
 import { Menu } from '../ui/Menu'
 import { useTheme } from '../ui/theme'
-import { type HistoryRecord, showCost, showDate } from './records'
+import { type Entry, isOverdue } from './find'
+import { type HistoryRecord, showCost, showDate, today } from './records'
 import { workOn } from './work'
 
-type Props = {
-  place: ItemPlace
-  title: string
-  /** Where it is. */
-  about: string
-  size?: string
-  history: readonly HistoryRecord[]
-  onClose: () => void
-}
+type Props = { entry: Entry; size?: string; onClose: () => void }
 
-/** A wall or a floor: what is known of it, and what was done to it. */
-export function ItemPage({ place, title, about, size, history, onClose }: Props) {
+/** A wall, a floor or a thing outside: what is known of it, and what was done to it. */
+export function ItemPage({ entry, size, onClose }: Props) {
   const { text, faint, border, link, onLink, selected } = useTheme()
-  const kinds = workOn(place.wallId)
-  const [main] = kinds
+  const { at, name, about, work: main, history, lifeYears, due } = entry
+  const kinds = workOn(at)
   const latest = history.find(({ type }) => type === main.type)
   const titleOf = (type: string) => kinds.find(kind => kind.type === type)?.title ?? type
-  const open = (record: { id?: string; type: string }) =>
-    router.push({ pathname: '/record', params: { ...place, wallId: place.wallId ?? '', about: `${title} · ${about}`, ...record } })
+  const open = (record: { id?: string; type?: string }) =>
+    router.push({ pathname: '/record', params: { place: JSON.stringify(at), ...record } })
 
   return (
     <>
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <Text role="heading" numberOfLines={1} style={{ color: text, fontSize: 22, fontWeight: '700' }}>
-            {title}
+            {name}
           </Text>
           <Text numberOfLines={1} style={{ color: faint, fontSize: 15 }}>
             {about}
@@ -46,6 +38,11 @@ export function ItemPage({ place, title, about, size, history, onClose }: Props)
           <Fact label={`Last ${main.title.toLowerCase()}`}>
             {latest ? [showDate(latest.date), ...detailsOf(latest)].join(' · ') : 'Not known'}
           </Fact>
+          <Pressable role="button" aria-label="Expected life" onPress={() => open({})}>
+            <Fact label="Due again" more={lifeYears ? `Lasts ${lifeYears} years` : 'Set how long it lasts'}>
+              {due ? `${showDate(due)}${isOverdue(entry, today()) ? ' · Overdue' : ''}` : 'Not known'}
+            </Fact>
+          </Pressable>
           {size && <Fact label="Size">{size}</Fact>}
         </View>
 
@@ -104,12 +101,16 @@ function detailsOf({ details }: HistoryRecord) {
   return [material, color, finish, brand, ...Object.values(rest)].filter(Boolean)
 }
 
-function Fact({ label, children }: { label: string; children: string }) {
-  const { text, faint } = useTheme()
+/** With `more`, there is something to change about it. */
+function Fact({ label, more, children }: { label: string; more?: string; children: string }) {
+  const { text, faint, link } = useTheme()
   return (
     <View>
       <Text style={{ color: faint, fontSize: 13 }}>{label}</Text>
-      <Text style={{ color: text, fontSize: 17 }}>{children}</Text>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+        <Text style={{ flexShrink: 1, color: text, fontSize: 17 }}>{children}</Text>
+        {more && <Text style={{ color: link, fontSize: 15 }}>{more}</Text>}
+      </View>
     </View>
   )
 }

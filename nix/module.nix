@@ -73,6 +73,11 @@ in
         description = "A file with the client's secret; root's is fine.";
       };
     };
+    claudeKeyFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "A file with a key for the Claude API, for searches in one's own words; root's is fine.";
+    };
     port = port 8080 "The web app, on loopback.";
     apiPort = port 3000 "What zero-cache calls for queries and mutations, on loopback. Not for the proxy.";
     zeroPort = port 4848 "zero-cache; it takes the next port too.";
@@ -121,7 +126,8 @@ in
           OIDC_ISSUER = cfg.oidc.issuer;
           OIDC_CLIENT_ID = cfg.oidc.clientId;
           OIDC_CLIENT_SECRET_FILE = "%d/oidc";
-        };
+        }
+        // lib.optionalAttrs (cfg.claudeKeyFile != null) { CLAUDE_API_TOKEN_FILE = "%d/claude"; };
         # Signs the sessions; made once, kept here. A new one signs everyone out.
         preStart = ''
           [ -s "$AUTH_SECRET_FILE" ] || (umask 077; head -c 32 /dev/urandom | base64 -w0 > "$AUTH_SECRET_FILE")
@@ -136,8 +142,11 @@ in
         '';
         serviceConfig = common // {
           ExecStart = lib.getExe' cfg.package "steward-server";
-          LoadCredential = "oidc:${cfg.oidc.clientSecretFile}";
-          # The OpenID provider, by its public address, but not the networks
+          LoadCredential = [
+            "oidc:${cfg.oidc.clientSecretFile}"
+          ]
+          ++ lib.optional (cfg.claudeKeyFile != null) "claude:${cfg.claudeKeyFile}";
+          # The OpenID provider and Claude, by their public addresses, but not the networks
           # this host is on, except for Tailscale's DNS.
           IPAddressDeny = [
             "10.0.0.0/8"

@@ -103,7 +103,10 @@ export const part = pgTable(
   t => [index().on(t.buildingId)],
 )
 
-/** Something that is looked after, with a history: a side of a wall, or what one walks on in a room. */
+/**
+ * Something that is looked after, with a history: a part of the outside, or in a room of a floor
+ * a side of a wall, or what one walks on.
+ */
 export const item = pgTable(
   'item',
   {
@@ -111,16 +114,21 @@ export const item = pgTable(
     buildingId: text('building_id')
       .notNull()
       .references(() => building.id, { onDelete: 'cascade' }),
-    floorId: text('floor_id')
-      .notNull()
-      .references(() => floor.id, { onDelete: 'cascade' }),
-    roomId: text('room_id')
-      .notNull()
-      .references(() => room.id, { onDelete: 'cascade' }),
+    partId: text('part_id').references(() => part.id, { onDelete: 'cascade' }),
+    floorId: text('floor_id').references(() => floor.id, { onDelete: 'cascade' }),
+    roomId: text('room_id').references(() => room.id, { onDelete: 'cascade' }),
     /** The wall, on the side of the room. Without one, it is what one walks on. */
     wallId: text('wall_id').references(() => wall.id, { onDelete: 'cascade' }),
+    /** How long it is expected to last, once replaced (or painted, for a wall). */
+    lifeYears: integer('life_years'),
   },
-  t => [index().on(t.buildingId), index().on(t.floorId), index().on(t.roomId), index().on(t.wallId)],
+  t => [
+    index().on(t.buildingId),
+    index().on(t.partId),
+    index().on(t.floorId),
+    index().on(t.roomId),
+    index().on(t.wallId),
+  ],
 )
 
 /** What was done to an item. */

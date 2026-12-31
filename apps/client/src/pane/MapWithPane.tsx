@@ -17,7 +17,10 @@ type Props = {
   right: ReactNode
   /** What the search is limited to. */
   tokens: SearchToken[]
+  /** What is typed, and on enter. */
+  search: string
   onSearch: (text: string) => void
+  onSubmit: (text: string) => void
   /** In the pane, under the search. */
   children: ReactNode
   /** In the pane instead of the search and what is under it; `subject` is what it is about. */
@@ -40,7 +43,7 @@ const surfaceIn = (theme: Theme): ViewStyle | undefined =>
       : { backgroundColor: theme.pane, elevation: 8 }
 
 /** A map filling the screen; over it a pane: a sheet, or on the left if there is room. */
-export function MapWithPane({ map, left, right, tokens, onSearch, children, page, subject }: Props) {
+export function MapWithPane({ map, left, right, tokens, search, onSearch, onSubmit, children, page, subject }: Props) {
   const { width, height } = useWindowDimensions()
   const wide = isWide(width)
   const insets = useInsets()
@@ -60,7 +63,7 @@ export function MapWithPane({ map, left, right, tokens, onSearch, children, page
   const content = (onTyping?: (typing: boolean) => void) =>
     page ?? (
       <>
-        <SearchField tokens={tokens} onChangeText={onSearch} onTyping={onTyping} />
+        <SearchField text={search} onChangeText={onSearch} {...{ tokens, onSubmit, onTyping }} />
         <PaneScroll>{children}</PaneScroll>
       </>
     )

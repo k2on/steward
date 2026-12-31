@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
 import { type BufferGeometry, DoubleSide } from 'three'
-import type { Theme } from '../ui/theme'
-import { type Building, type Floor, type Place, SURFACE, wallsOf } from './buildings'
+import { type Building, type Floor, OUTSIDE, type Place, SURFACE, thingsOf, wallsOf } from './buildings'
 import { boxOf, metres, solidOf, surfaceOf } from './shapes'
 
 type Props = {
@@ -9,25 +8,37 @@ type Props = {
   place: Place
   /** How much of it there is, up to 1. */
   strength?: number
-  colors: Theme['map']
+  color: string
 }
 
 /**
  * Marks a place, each kind in its own way: a room as the space that it is, which one sees
- * through, a floor as all of its rooms, and a part of a room as just that, filled.
+ * through, a floor as all of its rooms, and a part of a room or a thing outside as just that, filled.
  */
-export function Marking({ building, place: { floorId, roomId, part }, strength = 1, colors }: Props) {
-  const floor = building.floors.find(f => f.id === floorId)
-  const shapes = useMemo(() => (floor ? shapesOf(floor, roomId, part) : []), [floor, roomId, part])
-  if (!floor) return null
+export function Marking({ building, place: { floorId, roomId, part }, strength = 1, color }: Props) {
+  const shapes = useMemo(
+    () => (floorId === OUTSIDE ? shapesOutside(building, part) : shapesInside(building, floorId, roomId, part)),
+    [building, floorId, roomId, part],
+  )
   const opacity = (part ? 0.9 : 0.4) * strength
   return (
-    <group position-y={metres(floor.elevation)}>
+    <>
       {shapes.map(shape => (
-        <Shape key={shape.uuid} {...{ shape, opacity }} outlined={!part} color={colors.chosen} />
+        <Shape key={shape.uuid} {...{ shape, opacity }} outlined={!part} color={color} />
       ))}
-    </group>
+    </>
   )
+}
+
+const shapesOutside = (building: Building, id?: string) =>
+  thingsOf(building)
+    .filter(thing => !id || thing.id === id)
+    .flatMap(({ parts }) => parts)
+    .map(({ base, top, height, elevation }) => solidOf(base, top ?? base, height).translate(0, metres(elevation), 0))
+
+function shapesInside(building: Building, floorId?: string, roomId?: string, part?: string) {
+  const floor = building.floors.find(f => f.id === floorId)
+  return floor ? shapesOf(floor, roomId, part).map(shape => shape.translate(0, metres(floor.elevation), 0)) : []
 }
 
 function shapesOf(floor: Floor, roomId?: string, part?: string): BufferGeometry[] {

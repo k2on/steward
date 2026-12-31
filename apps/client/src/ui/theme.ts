@@ -26,6 +26,7 @@ const light = {
     edge: '#8b8676',
     /** What is chosen, or pointed at. */
     chosen: '#1a7fe8',
+    overdue: '#e0482e',
     shade: '#c9c4b4',
   },
 }
@@ -50,6 +51,7 @@ const dark: typeof light = {
     room: '#3b3c39',
     edge: '#b3aea0',
     chosen: '#4a9dff',
+    overdue: '#ff6b52',
     shade: '#4a4a4a',
   },
 }
